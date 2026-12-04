@@ -194,7 +194,7 @@ private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp,
+        text, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp)
     )
 }
