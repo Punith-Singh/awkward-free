@@ -36,13 +36,13 @@ import com.punith.awkwardfree.reminders.suggestedFollowUpTone
         BackHeader("Almost there", back)
         Heading("Let’s keep it easy", "A little nudge.", "Choose your vibe and make it yours.")
         Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(19.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(d.name); Spacer(Modifier.width(12.dp)); Column { Text("${d.name} owes you", color = Muted, fontSize = 12.sp); Text("${money(d.remaining().toPlainString())}  ·  ${d.reason}", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) } }
-        Text("PICK A TONE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("PICK A TONE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Friendly", "Playful", "Super casual", "Close friend", "Follow-up", "Polite follow-up", "Direct").forEach { option -> Pill(option, if (tone == option) Violet else Color.White, if (tone == option) Color.White else Ink) { if (text != message(d, upi, tone)) confirmTone = option else chooseTone(option) } } }
         Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("MESSAGE PREVIEW  ·  TAP TO EDIT", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("MESSAGE PREVIEW  ·  TAP TO EDIT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             HorizontalDivider(color = Line)
             BasicTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp), textStyle = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = Ink))
-            if (upi.isNotBlank()) Column(Modifier.fillMaxWidth().background(Color(0xFFF4F0FF), RoundedCornerShape(14.dp)).padding(12.dp)) { Text("PAYMENT LINK INCLUDED", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold); Text(upi, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } else TextButton(onClick = settings) { Text("Add UPI ID for a payment link") }
+            if (upi.isNotBlank()) Column(Modifier.fillMaxWidth().background(Color(0xFFF4F0FF), RoundedCornerShape(14.dp)).padding(12.dp)) { Text("PAYMENT LINK INCLUDED", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(upi, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } else TextButton(onClick = settings) { Text("Add UPI ID for a payment link") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = followUp, onCheckedChange = { followUp = it }, enabled = remindersEnabled)
