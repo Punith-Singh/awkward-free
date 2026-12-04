@@ -35,9 +35,9 @@ import com.punith.awkwardfree.util.*
 import java.time.LocalDate
 
 @Composable internal fun Heading(eyebrow: String, title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(eyebrow.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Violet, letterSpacing = .6.sp); Text(title, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink); Text(subtitle, fontSize = 13.sp, color = Muted) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(eyebrow.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet, letterSpacing = .6.sp); Text(title, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = Ink); Text(subtitle, fontSize = 13.sp, color = Muted) }
 }
-internal fun Modifier.softCard(shape: Shape = RoundedCornerShape(20.dp), elevation: Dp = 4.dp): Modifier =
+internal fun Modifier.softCard(shape: Shape = RoundedCornerShape(20.dp), elevation: Dp = 0.dp): Modifier =
     shadow(elevation, shape, ambientColor = Violet.copy(alpha = .10f), spotColor = Violet.copy(alpha = .12f))
         .background(Color.White, shape)
         .border(1.dp, CardBorder, shape)
@@ -49,7 +49,7 @@ internal fun Modifier.softCard(shape: Shape = RoundedCornerShape(20.dp), elevati
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(Modifier.size(6.dp).background(foreground, CircleShape))
-        Text(text, color = foreground, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+        Text(text, color = foreground, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -61,18 +61,16 @@ internal fun Modifier.softCard(shape: Shape = RoundedCornerShape(20.dp), elevati
 }
 @Composable internal fun Pill(text: String, bg: Color, fg: Color, onClick: (() -> Unit)? = null) {
     val modifier = Modifier.background(bg, RoundedCornerShape(50)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 7.dp)
-    Text(text, modifier, color = fg, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+    Text(text, modifier, color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
 }
 @Composable internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(18.dp)
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp)
-            .shadow(6.dp, shape, ambientColor = Violet.copy(alpha = .20f), spotColor = Violet.copy(alpha = .25f))
-            .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF8566FF))), shape),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-        shape = shape
-    ) { Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        elevation = null
+    ) { Text(text, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
 }
 
 private val AvatarTints = listOf(
@@ -86,7 +84,7 @@ private val AvatarTints = listOf(
 
 @Composable internal fun Avatar(name: String) {
     val (background, foreground) = AvatarTints[(name.trim().lowercase().hashCode() and Int.MAX_VALUE) % AvatarTints.size]
-    Box(Modifier.size(45.dp).background(background, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
         Text(name.trim().take(1).uppercase(), color = foreground, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
     }
 }
@@ -95,33 +93,37 @@ private val AvatarTints = listOf(
     val dueDate = runCatching { LocalDate.parse(d.date) }.getOrNull()
     val isOverdue = !d.settled && dueDate?.isBefore(today) == true
     val dueSoon = !d.settled && dueDate != null && !isOverdue && !dueDate.isAfter(today.plusDays(6))
-    Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Avatar(d.name)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(d.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(d.reason, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(d.name, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.reason, color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!d.settled) Text(if (d.owedByMe) "You owe" else "Owed to you", color = Muted, fontSize = 12.sp)
             }
             Spacer(Modifier.width(8.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, maxLines = 1)
-                Text(if (d.settled) "Settled" else if (d.owedByMe) "You owe" else "Owed to you", color = Muted, fontSize = 11.sp)
+            Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+            when {
+                d.settled -> StatusChip("Settled", SuccessSoft, Success)
+                isOverdue -> StatusChip("Overdue · ${dateLabel(d.date)}", DangerSoft, Danger)
+                dueSoon -> StatusChip("Due soon · ${dateLabel(d.date)}", WarnSoft, Warn)
+                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, VioletDark)
             }
         }
-        HorizontalDivider(color = Line)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                when {
-                    d.settled -> StatusChip("Settled", SuccessSoft, Success)
-                    isOverdue -> StatusChip("Overdue · ${dateLabel(d.date)}", DangerSoft, Danger)
-                    dueSoon -> StatusChip("Due soon · ${dateLabel(d.date)}", WarnSoft, Warn)
-                    else -> Text("Due ${dateLabel(d.date)}", color = Muted, fontSize = 12.sp)
-                }
-            }
-            if (!d.settled && !d.owedByMe) TextButton(onClick = onNudge) { Text("Remind") }
-            else TextButton(onClick = onClick) { Text("Details") }
+        if (!d.settled && !d.owedByMe) Button(
+            onClick = onNudge,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEFEBFF), contentColor = VioletDark),
+            elevation = null
+        ) {
+            Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Send a friendly nudge", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     }
 }
@@ -136,7 +138,7 @@ private val AvatarTints = listOf(
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (focused) Violet else Muted)
+        Text(label.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (focused) Violet else Muted)
         BasicTextField(value = value, onValueChange = change, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, singleLine = true,
             textStyle = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink),
             cursorBrush = SolidColor(Violet),

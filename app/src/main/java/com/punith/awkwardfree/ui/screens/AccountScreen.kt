@@ -47,7 +47,7 @@ internal fun AccountScreen(auth: FirebaseAuth?, emailAddress: String?, back: () 
             EmptyCard("Account setup needed", "This build is not connected to a Firebase project yet. Your existing device-only data is still available.")
         } else if (emailAddress != null) {
             Column(Modifier.fillMaxWidth().background(Lavender, RoundedCornerShape(18.dp)).padding(18.dp)) {
-                Text("SIGNED IN AS", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("SIGNED IN AS", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(emailAddress, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
             Text("Your dues stay on this device for now. Signing in does not sync them to another phone.", color = Muted, fontSize = 13.sp)
@@ -87,7 +87,7 @@ internal fun AccountScreen(auth: FirebaseAuth?, emailAddress: String?, back: () 
                     }
                 }
             }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)) { Text("Continue with Google", fontWeight = FontWeight.Bold) }
-            Text("OR CONTINUE WITH EMAIL", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("OR CONTINUE WITH EMAIL", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             OutlinedTextField(value = email, onValueChange = { email = it; status = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email address") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), shape = RoundedCornerShape(16.dp))
             OutlinedTextField(value = password, onValueChange = { password = it; status = "" }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(16.dp))
             if (status.isNotEmpty()) Text(status, color = Violet, fontSize = 13.sp)

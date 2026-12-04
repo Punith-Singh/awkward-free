@@ -70,7 +70,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
                             val distance = kotlin.math.abs(pager.currentPage + pager.currentPageOffsetFraction - index)
                             alpha = 1f - .55f * distance.coerceIn(0f, 1f)
                         }) {
-                            Text(current.eyebrow, color = Violet, fontSize = 11.sp,
+                            Text(current.eyebrow, color = Violet, fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp)
                             Spacer(Modifier.height(10.dp))
                             Text(current.title, color = Ink, fontSize = 36.sp, lineHeight = 40.sp,

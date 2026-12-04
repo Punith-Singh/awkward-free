@@ -47,7 +47,7 @@ import java.util.Locale
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("YOUR PEOPLE", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("YOUR PEOPLE", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 Text("Friends", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                 Text("All your tabs together, person by person.", color = Muted, style = MaterialTheme.typography.bodyMedium)
             }

@@ -35,20 +35,20 @@ import com.punith.awkwardfree.util.*
         Heading("The little details", "${d.name}’s tab.", d.reason)
         Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Pill(if (d.settled) "SETTLED" else "OPEN TAB", Color(0xFF4D427C), Color(0xFFE4DFFF)); Text("✦", color = Lime, fontSize = 21.sp) }
-            Text(if (d.settled) "TOTAL TAB" else "REMAINING", color = Color(0xFFD2C9FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(if (d.settled) "TOTAL TAB" else "REMAINING", color = Color(0xFFD2C9FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp)
             if (d.paidAmount.toBigDecimalOrNull() != null && d.paidAmount.toBigDecimal() > BigDecimal.ZERO) Text("Paid ${money(d.paidAmount)} of ${money(d.amount)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
             Text("Due ${dateLabel(d.date)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
             if (d.repeatMonthly) Text("Repeats monthly · edit this tab to stop", color = Color(0xFFDCD5FF), fontSize = 12.sp)
         }
         Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (d.owedByMe) "MONEY YOU OWE" else "TAB ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(if (d.owedByMe) "MONEY YOU OWE" else "TAB ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(44.dp).background(Lavender, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Schedule, null, tint = Violet) }; Spacer(Modifier.width(12.dp)); Column { Text(if (d.owedByMe) "You owe ${d.name}" else if (d.lastNudged == 0L) "No nudges yet" else nudgeLabel(d.lastNudged), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (d.owedByMe) "Track your repayments here." else if (d.lastNudged == 0L) "A friendly reminder is a good start." else "WhatsApp was opened with your message.", color = Muted, fontSize = 12.sp) } }
         }
         if (!d.owedByMe && d.lastNudged > 0) {
             val history = if (d.nudgeHistory.isEmpty()) listOf(d.lastNudged) else d.nudgeHistory
             Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("REMINDER ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("REMINDER ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("WhatsApp opened ${history.size} ${if (history.size == 1) "time" else "times"} (up to the last 100).", color = Ink, fontSize = 13.sp)
                 history.asReversed().take(5).forEach { Text(nudgeLabel(it), color = Muted, fontSize = 12.sp) }
                 if (!d.settled) {
