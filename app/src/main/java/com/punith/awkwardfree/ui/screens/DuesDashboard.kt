@@ -91,10 +91,10 @@ import java.time.LocalDate
                     unfocusedBorderColor = Color(0xFFD9D6EA), focusedBorderColor = Violet))
         }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf("Open", "Overdue", "Settled").forEach { option ->
                     FilterChip(selected = filter == option, onClick = { filter = option }, modifier = Modifier.heightIn(min = 40.dp),
-                        label = { Text("$option  ${when (option) { "Open" -> open.size; "Overdue" -> overdue; else -> dues.count { it.settled } }}", fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+                        label = { Text("$option  ${when (option) { "Open" -> open.size; "Overdue" -> overdue; else -> dues.count { it.settled } }}", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         shape = RoundedCornerShape(50), border = null,
                         colors = FilterChipDefaults.filterChipColors(containerColor = Color.White, labelColor = Muted,
                             selectedContainerColor = Ink, selectedLabelColor = Color.White))
