@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
-                key(uid) { AwkwardApp(store, uid.orEmpty(), quickAddPending, { quickAddPending = false }, pendingNotification, themeMode = mode, onThemeMode = { mode = it; prefs.edit().putString("theme", it).apply() }) { pendingNotification = null } }
+                key(uid) { AwkwardApp(store, uid.orEmpty(), quickAddPending, { quickAddPending = false }, pendingNotification, themeMode = mode, onThemeMode = { mode = it; prefs.edit().putString("theme", it).apply() }, onChooseLocalData = if (previousOwners.isNotEmpty()) ({ sourceSelected = false }) else null) { pendingNotification = null } }
             } else {
                 OnboardingScreen {
                     onboardingPrefs.edit().putBoolean("complete", true).apply()
