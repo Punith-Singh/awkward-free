@@ -39,6 +39,18 @@ internal class Store(context: Context, userId: String? = null) {
     var quietHoursEnabled: Boolean
         get() = prefs.getBoolean("quiet_hours", true)
         set(value) { prefs.edit().putBoolean("quiet_hours", value).apply(); snapshotForBackup() }
+    var reminderHour: Int
+        get() = prefs.getInt("reminder_hour", 9).coerceIn(8, 21)
+        set(value) { prefs.edit().putInt("reminder_hour", value.coerceIn(8, 21)).apply() }
+    var reminderLeadDays: Int
+        get() = prefs.getInt("reminder_lead_days", 1).coerceIn(0, 7)
+        set(value) { prefs.edit().putInt("reminder_lead_days", value.coerceIn(0, 7)).apply() }
+    var remindPayables: Boolean
+        get() = prefs.getBoolean("remind_payables", true)
+        set(value) { prefs.edit().putBoolean("remind_payables", value).apply() }
+    var remindReceivables: Boolean
+        get() = prefs.getBoolean("remind_receivables", true)
+        set(value) { prefs.edit().putBoolean("remind_receivables", value).apply() }
     fun read(): List<Due> = try { parseDues(JSONArray(prefs.getString("dues", "[]"))) } catch (_: Exception) { emptyList() }
     fun write(dues: List<Due>) { prefs.edit().putString("dues", encodeDues(dues).toString()).apply(); snapshotForBackup(); updateBalanceWidgets(appContext) }
     fun exportBackup(): String = JSONObject().put("version", 5).put("dues", encodeDues(read()))
@@ -82,3 +94,21 @@ internal class Store(context: Context, userId: String? = null) {
         Due(id, name, amount.toPlainString(), reason, date, phone, o.optBoolean("settled"), o.optLong("lastNudged"), paid.toPlainString(), o.optBoolean("owedByMe", false), history, o.optBoolean("repeatMonthly", false), recurrenceThrough, splitGroupId)
     } }
 }
+
+/** A local data-source choice, not a login. Never merge or delete previous account records. */
+internal fun localDataOwner(context: Context): String? =
+    context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE).getString("owner", null)?.ifEmpty { null }
+
+internal fun localDataSelected(context: Context): Boolean =
+    context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE).contains("owner")
+
+internal fun chooseLocalData(context: Context, owner: String?) {
+    check(context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE)
+        .edit().putString("owner", owner.orEmpty()).commit())
+}
+
+internal fun previousLocalOwners(context: Context): List<String> =
+    java.io.File(context.applicationInfo.dataDir, "shared_prefs").listFiles()
+        ?.filter { it.isFile && it.name.startsWith("awkward_free_user_") && it.name.endsWith(".xml") }
+        ?.map { it.name.removePrefix("awkward_free_user_").removeSuffix(".xml") }
+        ?.filter { it.isNotBlank() }?.distinct()?.sorted().orEmpty()

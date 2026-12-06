@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.ui.components.*
+import com.punith.awkwardfree.data.Store
+import com.punith.awkwardfree.reminders.scheduleReminders
 import com.punith.awkwardfree.ui.theme.*
 
 private val UpiPattern = Regex("[A-Za-z0-9._-]+@[A-Za-z0-9._-]+")
@@ -35,8 +37,6 @@ internal fun SettingsScreen(
     currentName: String,
     remindersEnabled: Boolean,
     backupStatus: String,
-    accountEmail: String?,
-    openAccount: () -> Unit,
     back: () -> Unit,
     setReminders: (Boolean) -> Unit,
     exportBackup: () -> Unit,
@@ -44,11 +44,17 @@ internal fun SettingsScreen(
     automaticSnapshotHealthy: Boolean,
     quietHoursEnabled: Boolean,
     setQuietHours: (Boolean) -> Unit,
+    reminderStore: Store,
     themeMode: String = "System",
     onThemeMode: (String) -> Unit = {},
+    onChooseLocalData: (() -> Unit)? = null,
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
+    var reminderHour by remember(reminderStore) { mutableStateOf(reminderStore.reminderHour) }
+    var leadDays by remember(reminderStore) { mutableStateOf(reminderStore.reminderLeadDays) }
+    var payables by remember(reminderStore) { mutableStateOf(reminderStore.remindPayables) }
+    var receivables by remember(reminderStore) { mutableStateOf(reminderStore.remindReceivables) }
     var upi by remember { mutableStateOf(currentUpi) }
     var name by remember { mutableStateOf(currentName) }
     var showQr by remember { mutableStateOf(false) }
@@ -68,7 +74,7 @@ internal fun SettingsScreen(
         Text("Settings", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Make it yours.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
-        ProfileCard(trimmedName, accountEmail, openAccount)
+        ProfileCard(trimmedName)
 
         SectionLabel("APPEARANCE")
         SettingsGroup {
@@ -110,7 +116,7 @@ internal fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
                 title = "Due-date reminders",
-                subtitle = "Daily around 9 AM for tabs due tomorrow, today or overdue. Timing can vary.",
+                subtitle = "Daily reminders for upcoming and overdue payments. Android may delay delivery.",
                 modifier = Modifier.toggleable(value = remindersEnabled, role = Role.Switch, onValueChange = setReminders)
             ) {
                 Switch(
@@ -127,7 +133,28 @@ internal fun SettingsScreen(
                 Switch(checked = quietHoursEnabled, onCheckedChange = null)
             }
         }
+        SettingsGroup {
+            SettingsRow(Icons.Outlined.Notifications, "Payments to make", "Remind me about money I owe.",
+                Modifier.toggleable(payables, role = Role.Switch) { payables = it; reminderStore.remindPayables = it }) { Switch(payables, null) }
+            RowDivider()
+            SettingsRow(Icons.Outlined.Notifications, "Payments to collect", "Remind me about money owed to me.",
+                Modifier.toggleable(receivables, role = Role.Switch) { receivables = it; reminderStore.remindReceivables = it }) { Switch(receivables, null) }
+            RowDivider()
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Daily reminder time · %02d:00".format(reminderHour))
+                Slider(value = reminderHour.toFloat(), onValueChange = { reminderHour = it.toInt() },
+                    onValueChangeFinished = { reminderStore.reminderHour = reminderHour; scheduleReminders(context, remindersEnabled, replace = true) },
+                    valueRange = 8f..21f, steps = 12)
+                Text("Remind $leadDays day(s) before the due date")
+                Slider(value = leadDays.toFloat(), onValueChange = { leadDays = it.toInt() },
+                    onValueChangeFinished = { reminderStore.reminderLeadDays = leadDays }, valueRange = 0f..7f, steps = 6)
+                Text("Overdue payments continue to appear until settled.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
         SectionLabel("BACKUP & RESTORE")
+        if (onChooseLocalData != null) {
+            OutlinedButton(onClick = onChooseLocalData, modifier = Modifier.fillMaxWidth()) { Text("Choose previous local data") }
+        }
         if (!automaticSnapshotHealthy) Text("Automatic backup snapshot could not be updated. Your last backup may be out of date.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         SettingsGroup {
             SettingsRow(
@@ -177,10 +204,10 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit) {
+private fun ProfileCard(name: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Deep)
-            .clickable(role = Role.Button, onClick = onClick).padding(18.dp),
+            .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -193,11 +220,10 @@ private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit
                 fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
-                accountEmail ?: "Sign in or create an account", color = SoftLavender, fontSize = 12.sp,
+                "Stored on this device · No account needed", color = SoftLavender, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = "Open account", tint = SoftLavender)
     }
 }
 

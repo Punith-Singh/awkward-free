@@ -18,7 +18,6 @@ import com.punith.awkwardfree.reminders.scheduleReminders
 import com.punith.awkwardfree.reminders.scheduleFollowUp
 import com.punith.awkwardfree.reminders.NotificationTarget
 import com.punith.awkwardfree.reminders.resolveNotificationTarget
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,7 +45,7 @@ import com.punith.awkwardfree.ui.screens.*
 import com.punith.awkwardfree.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AwkwardApp(store: Store, auth: FirebaseAuth?, accountEmail: String?, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, themeMode: String = "System", onThemeMode: (String) -> Unit = {}, onNotificationHandled: () -> Unit = {}) {
+@Composable internal fun AwkwardApp(store: Store, localOwner: String, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, themeMode: String = "System", onThemeMode: (String) -> Unit = {}, onChooseLocalData: (() -> Unit)? = null, onNotificationHandled: () -> Unit = {}) {
     var dues by remember(store) {
         val saved = store.read()
         val current = materializeMonthly(saved, java.time.LocalDate.now())
@@ -68,7 +67,7 @@ import com.punith.awkwardfree.ui.theme.*
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(store) { if (store.remindersEnabled) scheduleReminders(context, true) }
+    LaunchedEffect(store) { scheduleReminders(context, store.remindersEnabled) }
     DisposableEffect(lifecycleOwner, store) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -126,7 +125,7 @@ import com.punith.awkwardfree.ui.theme.*
     LaunchedEffect(notificationTarget) {
         val target = notificationTarget
         if (target != null) {
-            val resolved = resolveNotificationTarget(target, auth?.currentUser?.uid ?: "", dues)
+            val resolved = resolveNotificationTarget(target, localOwner, dues)
             if (resolved != null) {
                 duplicateOf = null
                 editing = false
@@ -161,11 +160,10 @@ import com.punith.awkwardfree.ui.theme.*
                 "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> selectedId = d.id; screen = "details" }, { d -> selectedId = d.id; screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 "settled" -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> selectedId = d.id; screen = "details" })
                 "add" -> AddScreen(if (editing) selected else duplicateOf, { back() }, duplicateOf != null, { screen = "split" }) { due -> update(if (editing) dues.map { if (it.id == due.id) due else it } else listOf(due) + dues); selectedId = due.id; if (!editing) detailOrigin = addOrigin; editing = false; duplicateOf = null; screen = "details" }
-                "account" -> AccountScreen(auth, accountEmail) { screen = "settings" }
-                "settings" -> SettingsScreen(upi, name, reminderEnabled, backupStatus, accountEmail, { screen = "account" }, { back() }, { enabled ->
+                "settings" -> SettingsScreen(upi, name, reminderEnabled, backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; store.remindersEnabled = enabled; scheduleReminders(context, enabled); backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; store.quietHoursEnabled = enabled }, themeMode, onThemeMode) { newUpi, newName -> upi = newUpi; name = newName; store.upi = newUpi; store.displayName = newName; screen = if (returnToNudge && selected != null) "nudge" else "home"; returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; store.quietHoursEnabled = enabled }, store, themeMode, onThemeMode, onChooseLocalData) { newUpi, newName -> upi = newUpi; name = newName; store.upi = newUpi; store.displayName = newName; screen = if (returnToNudge && selected != null) "nudge" else "home"; returnToNudge = false }
             }
             }
             if (visibleScreen in listOf("home", "friends", "settings")) BottomBar(visibleScreen,
@@ -178,7 +176,7 @@ import com.punith.awkwardfree.ui.theme.*
         ModalBottomSheet(onDismissRequest = { back() }) {
             Box(Modifier.fillMaxWidth()) {
             if (selected != null) DetailScreen(selected, { back() }, { editing = true; screen = "add" }, { selectedId = selected.id; screen = "nudge" }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); selectedId = null; screen = "home" }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", splitGroupId = ""); editing = false; screen = "add" }, reminderEnabled, {
-                scheduleFollowUp(context, auth?.currentUser?.uid ?: "", selected.id, selected.lastNudged)
+                scheduleFollowUp(context, localOwner, selected.id, selected.lastNudged)
                 scope.launch { snackbarHost.showSnackbar("Follow-up snoozed for 3 days") }
             }) else EmptyFallback { screen = "home" }
             SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(12.dp))
@@ -187,7 +185,7 @@ import com.punith.awkwardfree.ui.theme.*
     }
     if (screen == "nudge") {
         ModalBottomSheet(onDismissRequest = { back() }) {
-            if (selected != null && !selected.owedByMe) NudgeScreen(selected, upi, { back() }, { returnToNudge = true; screen = "settings" }, reminderEnabled) { followUp -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id == selected.id) it.recordNudgeOpened(opened) else it }); if (followUp) scheduleFollowUp(context, auth?.currentUser?.uid ?: "", selected.id, opened); screen = "details" } else EmptyFallback { screen = "home" }
+            if (selected != null && !selected.owedByMe) NudgeScreen(selected, upi, { back() }, { returnToNudge = true; screen = "settings" }, reminderEnabled) { followUp -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id == selected.id) it.recordNudgeOpened(opened) else it }); if (followUp) scheduleFollowUp(context, localOwner, selected.id, opened); screen = "details" } else EmptyFallback { screen = "home" }
         }
     }
     pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { if (store.restore(backup)) { dues = materializeMonthly(backup.dues, java.time.LocalDate.now()); store.write(dues); upi = backup.upi; name = backup.displayName; selectedId = null; backupStatus = "Backup restored."; screen = "home" } else backupStatus = "Restore failed. Please try again."; pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } }) }

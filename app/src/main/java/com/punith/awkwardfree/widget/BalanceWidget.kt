@@ -7,8 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
+import com.punith.awkwardfree.data.localDataOwner
 import com.punith.awkwardfree.MainActivity
 import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
@@ -17,7 +16,7 @@ import java.math.BigDecimal
 
 class BalanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val uid = if (FirebaseApp.getApps(context).isEmpty()) null else FirebaseAuth.getInstance().currentUser?.uid
+        val uid = localDataOwner(context)
         val open = Store(context, uid).read().filter { !it.settled && !it.owedByMe }
         val amount = open.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
         val openApp = PendingIntent.getActivity(context, 2100, Intent(context, MainActivity::class.java).setAction("com.punith.awkwardfree.action.OPEN_WIDGET"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

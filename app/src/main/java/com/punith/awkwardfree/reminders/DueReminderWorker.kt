@@ -21,8 +21,9 @@ import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
 import com.punith.awkwardfree.model.materializeMonthly
 import com.punith.awkwardfree.util.money
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
+import com.punith.awkwardfree.data.localDataOwner
+import com.punith.awkwardfree.data.localDataSelected
+import com.punith.awkwardfree.data.previousLocalOwners
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.Duration
@@ -30,17 +31,22 @@ import java.util.concurrent.TimeUnit
 
 class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        val uid = if (FirebaseApp.getApps(applicationContext).isEmpty()) null else FirebaseAuth.getInstance().currentUser?.uid
+        if (!localDataSelected(applicationContext) && previousLocalOwners(applicationContext).isNotEmpty()) return Result.success()
+        val uid = localDataOwner(applicationContext)
         val store = Store(applicationContext, uid)
         if (!store.remindersEnabled) return Result.success()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
         val now = ZonedDateTime.now()
         if (outsideQuietHours(now, store.quietHoursEnabled).isAfter(now)) return Result.retry()
         val today = LocalDate.now()
-        val upcoming = materializeMonthly(store.read(), today).filter { !it.settled && try { !LocalDate.parse(it.date).isAfter(today.plusDays(1)) } catch (_: Exception) { false } }.sortedBy { it.date }
+        val upcoming = materializeMonthly(store.read(), today).filter { !it.settled && (if (it.owedByMe) store.remindPayables else store.remindReceivables) && try { !LocalDate.parse(it.date).isAfter(today.plusDays(store.reminderLeadDays.toLong())) } catch (_: Exception) { false } }.sortedBy { it.date }
         val count = upcoming.size
         if (count == 0) return Result.success()
-        val lines = upcoming.take(5).map { due -> (if (due.owedByMe) "You owe " else "Owed by ") + due.name + ": " + money(due.remaining().toPlainString()) }
+        val lines = upcoming.take(5).map { due ->
+            val date = LocalDate.parse(due.date)
+            val timing = when { date.isBefore(today) -> "overdue"; date == today -> "due today"; date == today.plusDays(1) -> "due tomorrow"; else -> "due $date" }
+            (if (due.owedByMe) "You owe " else "Collect from ") + due.name + ": " + money(due.remaining().toPlainString()) + " · $timing"
+        }
         val inbox = NotificationCompat.InboxStyle().setBigContentTitle("Tabs due soon or overdue")
         lines.forEach { inbox.addLine(it) }
         if (count > lines.size) inbox.setSummaryText("And ${count - lines.size} more")
@@ -48,7 +54,7 @@ class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(con
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("due_reminders", "Due date reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val intent = PendingIntent.getActivity(applicationContext, 0, Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(applicationContext, "due_reminders")
-            .setSmallIcon(R.drawable.ic_notification).setContentTitle("A little reminder")
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(if (count == 1) { if (upcoming.first().owedByMe) "Payment to make" else "Payment to collect" } else "Your payment reminders")
             .setContentText(if (count == 1) lines.first() else "You have $count tabs due soon or overdue. Open to review.")
             .setStyle(inbox).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true).setContentIntent(intent)
@@ -71,12 +77,13 @@ class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(con
         return Result.success()
     }
 }
-internal fun scheduleReminders(context: Context, enabled: Boolean) {
+internal fun scheduleReminders(context: Context, enabled: Boolean, replace: Boolean = false) {
     val work = WorkManager.getInstance(context)
     if (!enabled) { work.cancelUniqueWork("due_reminders"); return }
-    val now = ZonedDateTime.now(); var next = now.withHour(9).withMinute(0).withSecond(0).withNano(0)
+    val uid = localDataOwner(context)
+    val now = ZonedDateTime.now(); var next = now.withHour(Store(context, uid).reminderHour).withMinute(0).withSecond(0).withNano(0)
     if (!next.isAfter(now)) next = next.plusDays(1)
     val delay = Duration.between(now, next).toMillis().coerceAtLeast(0)
     val request = PeriodicWorkRequestBuilder<DueReminderWorker>(24, TimeUnit.HOURS).setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
-    work.enqueueUniquePeriodicWork("due_reminders", ExistingPeriodicWorkPolicy.KEEP, request)
+    work.enqueueUniquePeriodicWork("due_reminders", if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, request)
 }

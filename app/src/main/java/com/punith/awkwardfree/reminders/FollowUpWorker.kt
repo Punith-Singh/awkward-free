@@ -13,8 +13,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.*
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
+import com.punith.awkwardfree.data.localDataOwner
+import com.punith.awkwardfree.data.localDataSelected
+import com.punith.awkwardfree.data.previousLocalOwners
 import com.punith.awkwardfree.MainActivity
 import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
@@ -44,13 +45,14 @@ internal fun scheduleFollowUp(context: Context, owner: String, dueId: String, la
 
 class FollowUpWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        if (!localDataSelected(applicationContext) && previousLocalOwners(applicationContext).isNotEmpty()) return Result.success()
         val owner = inputData.getString(KEY_OWNER) ?: return Result.failure()
         val dueId = inputData.getString(KEY_DUE) ?: return Result.failure()
         val stamp = inputData.getLong(KEY_NUDGED, 0L)
-        val active = if (FirebaseApp.getApps(applicationContext).isEmpty()) "" else FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        val active = localDataOwner(applicationContext).orEmpty()
         if (active != owner) return Result.success()
         val store = Store(applicationContext, owner.ifEmpty { null })
-        if (!store.remindersEnabled) return Result.success()
+        if (!store.remindersEnabled || !store.remindReceivables) return Result.success()
         val due = store.read().firstOrNull { it.id == dueId && !it.settled && !it.owedByMe && it.lastNudged == stamp && stamp > 0 } ?: return Result.success()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
         val now = ZonedDateTime.now()
