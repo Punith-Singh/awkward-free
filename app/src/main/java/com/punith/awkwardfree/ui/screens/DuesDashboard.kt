@@ -53,8 +53,8 @@ import java.time.LocalDate
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Dues", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Keep track, stay friends.", color = Muted, fontSize = 13.sp)
+                    Text("Dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Keep track, stay friends.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(Lavender, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -88,11 +88,11 @@ import java.time.LocalDate
         }
         if (dues.isNotEmpty() || query.isNotBlank()) item {
             OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Muted) },
-                placeholder = { Text("Search name or reason", color = Muted) }, label = { Text("Search tabs") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                placeholder = { Text("Search name or reason", color = MaterialTheme.colorScheme.onSurfaceVariant) }, label = { Text("Search tabs") },
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedBorderColor = Line, focusedBorderColor = Violet))
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedBorderColor = MaterialTheme.colorScheme.primary))
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -100,13 +100,13 @@ import java.time.LocalDate
                     FilterChip(selected = filter == option, onClick = { filter = option }, modifier = Modifier.heightIn(min = 40.dp),
                         label = { Text("$option  ${when (option) { "Open" -> open.size; "Overdue" -> overdue; else -> dues.count { it.settled } }}", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         shape = RoundedCornerShape(50), border = null,
-                        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface, labelColor = Muted,
+                        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface, labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
                 }
                 AssistChip(onClick = friends, label = { Text("By friend", fontSize = 12.sp) })
             }
         }
-        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(if (filter == "Open") "Open dues" else "$filter dues", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("${visible.size} items", color = Muted, fontSize = 12.sp) } }
+        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(if (filter == "Open") "Open dues" else "$filter dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("${visible.size} items", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) } }
         if (visible.isEmpty()) item {
             Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(24.dp), 2.dp).padding(horizontal = 22.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,8 +121,8 @@ import java.time.LocalDate
                     else -> "You’re all caught up"
                 }
                 val emptyText = if (dues.isEmpty()) "Add your first tab and keep the little things easy." else "Try another filter or search."
-                Text(emptyTitle, color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(emptyText, color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(emptyTitle, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dues.isEmpty()) TextButton(onClick = add) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp)); Text("Add your first tab")
