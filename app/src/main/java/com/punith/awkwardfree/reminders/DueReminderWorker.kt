@@ -22,6 +22,8 @@ import com.punith.awkwardfree.data.Store
 import com.punith.awkwardfree.model.materializeMonthly
 import com.punith.awkwardfree.util.money
 import com.punith.awkwardfree.data.localDataOwner
+import com.punith.awkwardfree.data.localDataSelected
+import com.punith.awkwardfree.data.previousLocalOwners
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.Duration
@@ -29,6 +31,7 @@ import java.util.concurrent.TimeUnit
 
 class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        if (!localDataSelected(applicationContext) && previousLocalOwners(applicationContext).isNotEmpty()) return Result.success()
         val uid = localDataOwner(applicationContext)
         val store = Store(applicationContext, uid)
         if (!store.remindersEnabled) return Result.success()
