@@ -21,8 +21,7 @@ import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
 import com.punith.awkwardfree.model.materializeMonthly
 import com.punith.awkwardfree.util.money
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
+import com.punith.awkwardfree.data.localDataOwner
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.Duration
@@ -30,7 +29,7 @@ import java.util.concurrent.TimeUnit
 
 class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        val uid = if (FirebaseApp.getApps(applicationContext).isEmpty()) null else FirebaseAuth.getInstance().currentUser?.uid
+        val uid = localDataOwner(applicationContext)
         val store = Store(applicationContext, uid)
         if (!store.remindersEnabled) return Result.success()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
@@ -78,7 +77,7 @@ class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(con
 internal fun scheduleReminders(context: Context, enabled: Boolean, replace: Boolean = false) {
     val work = WorkManager.getInstance(context)
     if (!enabled) { work.cancelUniqueWork("due_reminders"); return }
-    val uid = if (FirebaseApp.getApps(context).isEmpty()) null else FirebaseAuth.getInstance().currentUser?.uid
+    val uid = localDataOwner(context)
     val now = ZonedDateTime.now(); var next = now.withHour(Store(context, uid).reminderHour).withMinute(0).withSecond(0).withNano(0)
     if (!next.isAfter(now)) next = next.plusDays(1)
     val delay = Duration.between(now, next).toMillis().coerceAtLeast(0)
