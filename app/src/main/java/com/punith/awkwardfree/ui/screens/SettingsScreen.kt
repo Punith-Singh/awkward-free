@@ -47,6 +47,7 @@ internal fun SettingsScreen(
     reminderStore: Store,
     themeMode: String = "System",
     onThemeMode: (String) -> Unit = {},
+    onChooseLocalData: (() -> Unit)? = null,
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -151,6 +152,9 @@ internal fun SettingsScreen(
             }
         }
         SectionLabel("BACKUP & RESTORE")
+        if (onChooseLocalData != null) {
+            OutlinedButton(onClick = onChooseLocalData, modifier = Modifier.fillMaxWidth()) { Text("Choose previous local data") }
+        }
         if (!automaticSnapshotHealthy) Text("Automatic backup snapshot could not be updated. Your last backup may be out of date.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
         SettingsGroup {
             SettingsRow(
