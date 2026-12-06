@@ -39,6 +39,18 @@ internal class Store(context: Context, userId: String? = null) {
     var quietHoursEnabled: Boolean
         get() = prefs.getBoolean("quiet_hours", true)
         set(value) { prefs.edit().putBoolean("quiet_hours", value).apply(); snapshotForBackup() }
+    var reminderHour: Int
+        get() = prefs.getInt("reminder_hour", 9).coerceIn(8, 21)
+        set(value) { prefs.edit().putInt("reminder_hour", value.coerceIn(8, 21)).apply() }
+    var reminderLeadDays: Int
+        get() = prefs.getInt("reminder_lead_days", 1).coerceIn(0, 7)
+        set(value) { prefs.edit().putInt("reminder_lead_days", value.coerceIn(0, 7)).apply() }
+    var remindPayables: Boolean
+        get() = prefs.getBoolean("remind_payables", true)
+        set(value) { prefs.edit().putBoolean("remind_payables", value).apply() }
+    var remindReceivables: Boolean
+        get() = prefs.getBoolean("remind_receivables", true)
+        set(value) { prefs.edit().putBoolean("remind_receivables", value).apply() }
     fun read(): List<Due> = try { parseDues(JSONArray(prefs.getString("dues", "[]"))) } catch (_: Exception) { emptyList() }
     fun write(dues: List<Due>) { prefs.edit().putString("dues", encodeDues(dues).toString()).apply(); snapshotForBackup(); updateBalanceWidgets(appContext) }
     fun exportBackup(): String = JSONObject().put("version", 5).put("dues", encodeDues(read()))
