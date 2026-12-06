@@ -14,6 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.punith.awkwardfree.data.localDataOwner
+import com.punith.awkwardfree.data.localDataSelected
+import com.punith.awkwardfree.data.previousLocalOwners
 import com.punith.awkwardfree.MainActivity
 import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
@@ -43,6 +45,7 @@ internal fun scheduleFollowUp(context: Context, owner: String, dueId: String, la
 
 class FollowUpWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        if (!localDataSelected(applicationContext) && previousLocalOwners(applicationContext).isNotEmpty()) return Result.success()
         val owner = inputData.getString(KEY_OWNER) ?: return Result.failure()
         val dueId = inputData.getString(KEY_DUE) ?: return Result.failure()
         val stamp = inputData.getLong(KEY_NUDGED, 0L)
