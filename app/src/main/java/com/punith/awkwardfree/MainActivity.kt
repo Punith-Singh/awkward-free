@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                                 chooseLocalData(this@MainActivity, owner)
                                 uid = owner
                                 sourceSelected = true
+                                scheduleReminders(this@MainActivity, old.remindersEnabled, replace = true)
                                 updateBalanceWidgets(this@MainActivity)
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text("$label · ${old.read().size} records")
