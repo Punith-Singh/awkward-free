@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.ui.components.*
+import com.punith.awkwardfree.data.Store
+import com.punith.awkwardfree.reminders.scheduleReminders
 import com.punith.awkwardfree.ui.theme.*
 
 private val UpiPattern = Regex("[A-Za-z0-9._-]+@[A-Za-z0-9._-]+")
@@ -44,11 +46,16 @@ internal fun SettingsScreen(
     automaticSnapshotHealthy: Boolean,
     quietHoursEnabled: Boolean,
     setQuietHours: (Boolean) -> Unit,
+    reminderStore: Store,
     themeMode: String = "System",
     onThemeMode: (String) -> Unit = {},
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
+    var reminderHour by remember(reminderStore) { mutableStateOf(reminderStore.reminderHour) }
+    var leadDays by remember(reminderStore) { mutableStateOf(reminderStore.reminderLeadDays) }
+    var payables by remember(reminderStore) { mutableStateOf(reminderStore.remindPayables) }
+    var receivables by remember(reminderStore) { mutableStateOf(reminderStore.remindReceivables) }
     var upi by remember { mutableStateOf(currentUpi) }
     var name by remember { mutableStateOf(currentName) }
     var showQr by remember { mutableStateOf(false) }
@@ -110,7 +117,7 @@ internal fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
                 title = "Due-date reminders",
-                subtitle = "Daily around 9 AM for tabs due tomorrow, today or overdue. Timing can vary.",
+                subtitle = "Daily reminders for upcoming and overdue payments. Android may delay delivery.",
                 modifier = Modifier.toggleable(value = remindersEnabled, role = Role.Switch, onValueChange = setReminders)
             ) {
                 Switch(
@@ -125,6 +132,24 @@ internal fun SettingsScreen(
             SettingsRow(icon = Icons.Outlined.Bedtime, title = "Quiet hours", subtitle = "Pause reminders from 10 PM to 8 AM, local time.",
                 modifier = Modifier.toggleable(value = quietHoursEnabled, role = Role.Switch, onValueChange = setQuietHours)) {
                 Switch(checked = quietHoursEnabled, onCheckedChange = null)
+            }
+        }
+        SettingsGroup {
+            SettingsRow(Icons.Outlined.Notifications, "Payments to make", "Remind me about money I owe.",
+                Modifier.toggleable(payables, role = Role.Switch) { payables = it; reminderStore.remindPayables = it }) { Switch(payables, null) }
+            RowDivider()
+            SettingsRow(Icons.Outlined.Notifications, "Payments to collect", "Remind me about money owed to me.",
+                Modifier.toggleable(receivables, role = Role.Switch) { receivables = it; reminderStore.remindReceivables = it }) { Switch(receivables, null) }
+            RowDivider()
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Daily reminder time · %02d:00".format(reminderHour))
+                Slider(value = reminderHour.toFloat(), onValueChange = { reminderHour = it.toInt() },
+                    onValueChangeFinished = { reminderStore.reminderHour = reminderHour; scheduleReminders(context, remindersEnabled, replace = true) },
+                    valueRange = 8f..21f, steps = 12)
+                Text("Remind $leadDays day(s) before the due date")
+                Slider(value = leadDays.toFloat(), onValueChange = { leadDays = it.toInt() },
+                    onValueChangeFinished = { reminderStore.reminderLeadDays = leadDays }, valueRange = 0f..7f, steps = 6)
+                Text("Overdue payments continue to appear until settled.", style = MaterialTheme.typography.bodySmall)
             }
         }
         SectionLabel("BACKUP & RESTORE")
