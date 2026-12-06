@@ -49,7 +49,7 @@ class FollowUpWorker(context: Context, params: WorkerParameters) : Worker(contex
         val active = localDataOwner(applicationContext).orEmpty()
         if (active != owner) return Result.success()
         val store = Store(applicationContext, owner.ifEmpty { null })
-        if (!store.remindersEnabled) return Result.success()
+        if (!store.remindersEnabled || !store.remindReceivables) return Result.success()
         val due = store.read().firstOrNull { it.id == dueId && !it.settled && !it.owedByMe && it.lastNudged == stamp && stamp > 0 } ?: return Result.success()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.success()
         val now = ZonedDateTime.now()
