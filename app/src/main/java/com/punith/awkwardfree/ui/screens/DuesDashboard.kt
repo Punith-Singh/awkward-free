@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -30,11 +31,13 @@ import java.time.LocalDate
 @Composable internal fun DuesDashboard(
     dues: List<Due>, friends: () -> Unit, add: () -> Unit, details: (Due) -> Unit, nudge: (Due) -> Unit
 ) {
-    var filter by remember { mutableStateOf("Open") }
-    var query by remember { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("Open") }
+    var query by rememberSaveable { mutableStateOf("") }
     val today = LocalDate.now()
     val open = dues.filterNot { it.settled }
-    val overdue = open.count { runCatching { LocalDate.parse(it.date).isBefore(today) }.getOrDefault(false) }
+    val late = open.filter { runCatching { LocalDate.parse(it.date).isBefore(today) }.getOrDefault(false) }
+    val overdue = late.size
+    val overdueTotal = late.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
     val receivable = open.filterNot { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
     val payable = open.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
     val visible = dues.filter { due ->
@@ -44,14 +47,14 @@ import java.time.LocalDate
             "Overdue" -> !due.settled && runCatching { LocalDate.parse(due.date).isBefore(today) }.getOrDefault(false)
             else -> !due.settled
         }
-    }.sortedBy { it.date }
+    }.sortedWith(compareBy<Due> { runCatching { LocalDate.parse(it.date) }.getOrDefault(LocalDate.MAX) }.thenBy { it.id })
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("AWKWARD-FREE", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    Text("Your tabs", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Dues", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Keep track, stay friends.", color = Muted, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(Lavender, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -59,27 +62,28 @@ import java.time.LocalDate
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("You’re owed", color = Color(0xFFD6D0F2), fontSize = 14.sp)
-                    if (overdue > 0) Text("$overdue overdue", color = Deep, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                        modifier = Modifier.background(Lime, CircleShape).padding(horizontal = 10.dp, vertical = 6.dp))
-                }
-                Text(money(receivable.toPlainString()), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp)
-                Text("You owe ${money(payable.toPlainString())} · Net ${money((receivable - payable).toPlainString())} · ${open.size} open", color = Color(0xFFD6D0F2), fontSize = 14.sp)
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = add, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink), elevation = null) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Add a due", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            val net = receivable - payable
+            Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Net balance", color = Color(0xFFD6D0F2), fontSize = 13.sp)
+                Text((if (net.signum() > 0) "+" else if (net.signum() < 0) "−" else "") + money(net.abs().toPlainString()), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 36.sp)
+                Text(if (net.signum() > 0) "More to receive" else if (net.signum() < 0) "More to pay" else "Balanced", color = Color(0xFFD6D0F2), fontSize = 12.sp)
+                HorizontalDivider(color = Color.White.copy(alpha = .16f))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("You’re owed", color = Color(0xFFD6D0F2), fontSize = 12.sp)
+                        Text(money(receivable.toPlainString()), color = Lime, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("You owe", color = Color(0xFFD6D0F2), fontSize = 12.sp)
+                        Text(money(payable.toPlainString()), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Your activity", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                TextButton(onClick = friends) { Text("By friend", fontWeight = FontWeight.Bold) }
+        if (overdue > 0) item {
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("$overdue overdue · ${money(overdueTotal.toPlainString())}", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                TextButton(onClick = { filter = "Overdue" }) { Text("Review") }
             }
         }
         if (dues.isNotEmpty() || query.isNotBlank()) item {
@@ -87,8 +91,8 @@ import java.time.LocalDate
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Muted) },
                 placeholder = { Text("Search name or reason", color = Muted) }, label = { Text("Search tabs") },
                 shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = Color.White, focusedContainerColor = Color.White,
-                    unfocusedBorderColor = Color(0xFFD9D6EA), focusedBorderColor = Violet))
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = Line, focusedBorderColor = Violet))
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -96,11 +100,13 @@ import java.time.LocalDate
                     FilterChip(selected = filter == option, onClick = { filter = option }, modifier = Modifier.heightIn(min = 40.dp),
                         label = { Text("$option  ${when (option) { "Open" -> open.size; "Overdue" -> overdue; else -> dues.count { it.settled } }}", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                         shape = RoundedCornerShape(50), border = null,
-                        colors = FilterChipDefaults.filterChipColors(containerColor = Color.White, labelColor = Muted,
-                            selectedContainerColor = Ink, selectedLabelColor = Color.White))
+                        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface, labelColor = Muted,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary))
                 }
+                AssistChip(onClick = friends, label = { Text("By friend", fontSize = 12.sp) })
             }
         }
+        item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(if (filter == "Open") "Open dues" else "$filter dues", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("${visible.size} items", color = Muted, fontSize = 12.sp) } }
         if (visible.isEmpty()) item {
             Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(24.dp), 2.dp).padding(horizontal = 22.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
