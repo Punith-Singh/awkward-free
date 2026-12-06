@@ -37,8 +37,6 @@ internal fun SettingsScreen(
     currentName: String,
     remindersEnabled: Boolean,
     backupStatus: String,
-    accountEmail: String?,
-    openAccount: () -> Unit,
     back: () -> Unit,
     setReminders: (Boolean) -> Unit,
     exportBackup: () -> Unit,
@@ -75,7 +73,7 @@ internal fun SettingsScreen(
         Text("Settings", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Make it yours.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
-        ProfileCard(trimmedName, accountEmail, openAccount)
+        ProfileCard(trimmedName)
 
         SectionLabel("APPEARANCE")
         SettingsGroup {
@@ -202,10 +200,10 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit) {
+private fun ProfileCard(name: String) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Deep)
-            .clickable(role = Role.Button, onClick = onClick).padding(18.dp),
+            .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -218,11 +216,10 @@ private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit
                 fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
             Text(
-                accountEmail ?: "Sign in or create an account", color = SoftLavender, fontSize = 12.sp,
+                "Stored on this device · No account needed", color = SoftLavender, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        Icon(Icons.Outlined.ChevronRight, contentDescription = "Open account", tint = SoftLavender)
     }
 }
 
