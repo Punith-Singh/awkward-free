@@ -94,3 +94,21 @@ internal class Store(context: Context, userId: String? = null) {
         Due(id, name, amount.toPlainString(), reason, date, phone, o.optBoolean("settled"), o.optLong("lastNudged"), paid.toPlainString(), o.optBoolean("owedByMe", false), history, o.optBoolean("repeatMonthly", false), recurrenceThrough, splitGroupId)
     } }
 }
+
+/** A local data-source choice, not a login. Never merge or delete previous account records. */
+internal fun localDataOwner(context: Context): String? =
+    context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE).getString("owner", null)?.ifEmpty { null }
+
+internal fun localDataSelected(context: Context): Boolean =
+    context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE).contains("owner")
+
+internal fun chooseLocalData(context: Context, owner: String?) {
+    check(context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE)
+        .edit().putString("owner", owner.orEmpty()).commit())
+}
+
+internal fun previousLocalOwners(context: Context): List<String> =
+    java.io.File(context.applicationInfo.dataDir, "shared_prefs").listFiles()
+        ?.filter { it.isFile && it.name.startsWith("awkward_free_user_") && it.name.endsWith(".xml") }
+        ?.map { it.name.removePrefix("awkward_free_user_").removeSuffix(".xml") }
+        ?.filter { it.isNotBlank() }?.distinct()?.sorted().orEmpty()
