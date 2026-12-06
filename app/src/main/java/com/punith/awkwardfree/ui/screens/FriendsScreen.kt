@@ -44,12 +44,11 @@ import java.util.Locale
     }.values.sortedBy { it.first().name.lowercase(Locale.ROOT) }
     val splits = dues.filter { it.splitGroupId.isNotBlank() }.groupBy { it.splitGroupId }.values.filter { group -> group.any { !it.settled } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 112.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("YOUR PEOPLE", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                Text("Friends", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("All your tabs together, person by person.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Text("Friends", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("All your tabs together, person by person.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (groups.isEmpty()) item { EmptyCard("Your people, all in one place", "Add a tab and your friends’ balances will appear here.") }
@@ -59,19 +58,19 @@ import java.util.Locale
             val receivable = incoming.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
             val payable = group.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
             val net = receivable - payable
-            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(24.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Avatar(first.name)
                     Column(Modifier.weight(1f)) {
-                        Text(first.name, color = Ink, fontWeight = FontWeight.Bold)
-                        Text("${group.size} open ${if (group.size == 1) "tab" else "tabs"}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(first.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                        Text("${group.size} open ${if (group.size == 1) "tab" else "tabs"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(if (net.signum() > 0) "+${money(net.toPlainString())}" else if (net.signum() < 0) "−${money(net.abs().toPlainString())}" else money("0"), color = if (net.signum() < 0) MaterialTheme.colorScheme.error else Violet, fontWeight = FontWeight.ExtraBold)
-                        Text(if (normalizePhone(first.phone) == null) "this tab" else "net", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(if (net.signum() > 0) "+${money(net.toPlainString())}" else if (net.signum() < 0) "−${money(net.abs().toPlainString())}" else money("0"), color = if (net.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+                        Text(if (net.signum() > 0) "Owes you" else if (net.signum() < 0) "You owe" else "Balanced", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                HorizontalDivider(color = Line)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     if (incoming.isNotEmpty()) TextButton(onClick = {
                         if (incoming.size == 1) nudge(incoming.first())
@@ -107,11 +106,11 @@ import java.util.Locale
                 }) { Text("Share PDF statement") }
             }
         }
-        if (splits.isNotEmpty()) item { Text("Split expenses", color = Ink, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+        if (splits.isNotEmpty()) item { Text("Split expenses", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
         items(splits, key = { "split:" + it.first().splitGroupId }) { group ->
-            val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + (due.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO) }
+            val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (due.settled) BigDecimal.ZERO else due.remaining() }
             OutlinedButton(onClick = { openSplit(group.first().splitGroupId) }, modifier = Modifier.fillMaxWidth()) {
-                Text("${group.first().reason} · ${money(total.toPlainString())} · ${group.count { it.settled }} of ${group.size} settled")
+                Text("${group.first().reason} · ${money(total.toPlainString())} remaining · ${group.count { it.settled }} of ${group.size} settled")
             }
         }
     }

@@ -46,7 +46,7 @@ import com.punith.awkwardfree.ui.screens.*
 import com.punith.awkwardfree.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AwkwardApp(store: Store, auth: FirebaseAuth?, accountEmail: String?, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, onNotificationHandled: () -> Unit = {}) {
+@Composable internal fun AwkwardApp(store: Store, auth: FirebaseAuth?, accountEmail: String?, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, themeMode: String = "System", onThemeMode: (String) -> Unit = {}, onNotificationHandled: () -> Unit = {}) {
     var dues by remember(store) {
         val saved = store.read()
         val current = materializeMonthly(saved, java.time.LocalDate.now())
@@ -139,12 +139,11 @@ import com.punith.awkwardfree.ui.theme.*
         }
     }
     BackHandler(enabled = screen != "home") { back() }
-    Scaffold(containerColor = Background, snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             val visibleScreen = if (screen == "details" || screen == "nudge") detailOrigin else screen
             Box(Modifier.fillMaxSize().then(
-                if (visibleScreen in listOf("home", "friends", "settings", "add")) Modifier
-                else Modifier.padding(bottom = 84.dp)
+                Modifier
             )) {
             when (visibleScreen) {
                 "home" -> DuesDashboard(dues, { navigate("friends") }, { addOrigin = "home"; navigate("add") }, { d -> detailOrigin = "home"; selectedId = d.id; screen = "details" }, { d -> detailOrigin = "home"; selectedId = d.id; screen = "nudge" })
@@ -166,12 +165,12 @@ import com.punith.awkwardfree.ui.theme.*
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, backupStatus, accountEmail, { screen = "account" }, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; store.remindersEnabled = enabled; scheduleReminders(context, enabled); backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; store.quietHoursEnabled = enabled }) { newUpi, newName -> upi = newUpi; name = newName; store.upi = newUpi; store.displayName = newName; screen = if (returnToNudge && selected != null) "nudge" else "home"; returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; store.quietHoursEnabled = enabled }, themeMode, onThemeMode) { newUpi, newName -> upi = newUpi; name = newName; store.upi = newUpi; store.displayName = newName; screen = if (returnToNudge && selected != null) "nudge" else "home"; returnToNudge = false }
             }
             }
-            BottomBar(visibleScreen,
+            if (visibleScreen in listOf("home", "friends", "settings")) BottomBar(visibleScreen,
                 onSelect = { navigate(it) },
-                onAdd = { addOrigin = if (screen == "friends" || screen == "friendDetails" || screen == "splitGroup") "friends" else "home"; navigate("add") },
+                onAdd = { addOrigin = if (screen in listOf("home", "friends", "settings")) screen else "home"; navigate("add") },
                 modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -194,36 +193,45 @@ import com.punith.awkwardfree.ui.theme.*
     pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { if (store.restore(backup)) { dues = materializeMonthly(backup.dues, java.time.LocalDate.now()); store.write(dues); upi = backup.upi; name = backup.displayName; selectedId = null; backupStatus = "Backup restored."; screen = "home" } else backupStatus = "Restore failed. Please try again."; pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } }) }
 }
 @Composable internal fun BottomBar(screen: String, onSelect: (String) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(28.dp)
     val active = when (screen) {
-        "friends", "friendDetails", "splitGroup" -> "friends"
-        "settings", "account" -> "settings"
-        "add", "split" -> "add"
+        "friends" -> "friends"
+        "settings" -> "settings"
         else -> "home"
     }
-    val colors = NavigationBarItemDefaults.colors(
-        selectedIconColor = Color(0xFF151918), unselectedIconColor = Color(0xFF151918),
-        indicatorColor = Color(0xFFD5D7D6).copy(alpha = 0.9f)
-    )
-    val glassShape = RoundedCornerShape(50)
-    Box(
-        modifier = modifier.fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp, top = 4.dp),
-        contentAlignment = Alignment.Center
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+            .shadow(8.dp, shape)
+            .background(scheme.surface.copy(alpha = .94f), shape)
+            .border(1.dp, scheme.outline.copy(alpha = .65f), shape)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        NavigationBar(
-            modifier = Modifier.fillMaxWidth().height(60.dp)
-                .shadow(elevation = 6.dp, shape = glassShape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.12f))
-                .background(Color.White.copy(alpha = 0.84f), glassShape)
-                .border(1.dp, Color.White.copy(alpha = 0.72f), glassShape),
-            containerColor = Color.Transparent,
-            contentColor = Ink,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0)
-        ) {
-            NavigationBarItem(selected = active == "home", onClick = { onSelect("home") }, icon = { Icon(if (active == "home") Icons.Filled.Home else Icons.Outlined.Home, contentDescription = "Dues") }, colors = colors)
-            NavigationBarItem(selected = active == "friends", onClick = { onSelect("friends") }, icon = { Icon(if (active == "friends") Icons.Filled.People else Icons.Outlined.People, contentDescription = "Friends") }, colors = colors)
-            NavigationBarItem(selected = active == "add", onClick = onAdd, icon = { Icon(if (active == "add") Icons.Filled.AddBox else Icons.Outlined.AddBox, contentDescription = "Add a due") }, colors = colors)
-            NavigationBarItem(selected = active == "settings", onClick = { onSelect("settings") }, icon = { Icon(if (active == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, contentDescription = "Settings") }, colors = colors)
+        val destinations = listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings")
+        destinations.forEach { (route, label) ->
+            val selected = active == route
+            val icon = when (route) {
+                "home" -> Icons.Outlined.ReceiptLong
+                "friends" -> Icons.Outlined.People
+                "settings" -> Icons.Outlined.Settings
+                else -> Icons.Outlined.Add
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (route == "add") {
+                    FilledIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
+                        Icon(icon, contentDescription = "Add a due")
+                    }
+                } else {
+                    IconButton(onClick = { onSelect(route) }, modifier = Modifier.size(48.dp).semantics { this.selected = selected }) {
+                        Box(Modifier.size(40.dp).background(if (selected) scheme.primaryContainer else Color.Transparent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                            Icon(icon, contentDescription = label, tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) scheme.primary else scheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
         }
     }
 }

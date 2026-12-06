@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -49,7 +51,18 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = android.graphics.Color.WHITE
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary = Violet, onPrimary = Color.White, primaryContainer = Lavender, onPrimaryContainer = Ink, secondary = Violet, secondaryContainer = Lavender, onSecondaryContainer = Ink, surface = Color.White, background = Background, onSurface = Ink, onBackground = Ink, outline = Line), typography = appTypography(), shapes = appShapes()) {
+        setContent {
+            val prefs = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+            var mode by remember { mutableStateOf(prefs.getString("theme", "System") ?: "System") }
+            val dark = when (mode) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
+            val scheme = premiumScheme(dark)
+            SideEffect {
+                window.statusBarColor = scheme.background.toArgb()
+                window.navigationBarColor = scheme.background.toArgb()
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+            MaterialTheme(colorScheme = scheme, typography = appTypography(), shapes = appShapes()) {
             val auth = remember { if (FirebaseApp.getApps(this).isEmpty()) null else FirebaseAuth.getInstance() }
             var user by remember { mutableStateOf(auth?.currentUser) }
             DisposableEffect(auth) {
@@ -62,7 +75,7 @@ class MainActivity : ComponentActivity() {
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
-                key(uid) { AwkwardApp(store, auth, user?.email, quickAddPending, { quickAddPending = false }, pendingNotification) { pendingNotification = null } }
+                key(uid) { AwkwardApp(store, auth, user?.email, quickAddPending, { quickAddPending = false }, pendingNotification, themeMode = mode, onThemeMode = { mode = it; prefs.edit().putString("theme", it).apply() }) { pendingNotification = null } }
             } else {
                 OnboardingScreen {
                     onboardingPrefs.edit().putBoolean("complete", true).apply()

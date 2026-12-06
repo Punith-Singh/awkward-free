@@ -33,15 +33,15 @@ internal fun appTypography(): Typography {
 }
 internal fun appShapes() = Shapes(extraSmall = RoundedCornerShape(14.dp), small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp))
 
-internal val Background = Color(0xFFF5F4FB)
-internal val Ink = Color(0xFF18152E)
-internal val Muted = Color(0xFF6B6880)
+internal val Background = Color(0xFFF7F6FA)
+internal val Ink = Color(0xFF201C32)
+internal val Muted = Color(0xFF625D73)
 internal val Violet = Color(0xFF674FE8)
-internal val Deep = Color(0xFF2A2063)
+internal val Deep = Color(0xFF241D50)
 internal val VioletDark = Color(0xFF4A34C4)
 internal val Lavender = Color(0xFFE9E4FF)
-internal val Lime = Color(0xFFC9F27A)
-internal val Line = Color(0xFFE7E5F2)
+internal val Lime = Color(0xFFD9F99D)
+internal val Line = Color(0xFFE4E0EC)
 internal val Peach = Color(0xFFFFE5D9)
 
 internal val Success = Color(0xFF116A47)
@@ -51,4 +51,21 @@ internal val DangerSoft = Color(0xFFFDE7E8)
 internal val Warn = Color(0xFF865300)
 internal val WarnSoft = Color(0xFFFFF0D2)
 internal val HeroEnd = Color(0xFF3D2FA3)
-internal val CardBorder = Color(0xFFE7E5F2)
+internal val CardBorder = Color(0xFFE4E0EC)
+
+internal fun premiumScheme(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
+    primary = Color(0xFFB8AAFF), onPrimary = Color(0xFF201548),
+    primaryContainer = Color(0xFF393056), onPrimaryContainer = Color(0xFFE9E4FF),
+    secondary = Color(0xFFB8AAFF), secondaryContainer = Color(0xFF393056),
+    onSecondaryContainer = Color(0xFFF4F1FA), background = Color(0xFF121019),
+    surface = Color(0xFF1D1928), onSurface = Color(0xFFF4F1FA),
+    onBackground = Color(0xFFF4F1FA), onSurfaceVariant = Color(0xFFB9B2CB),
+    surfaceVariant = Color(0xFF272235), outline = Color(0xFF393248),
+    error = Color(0xFFFF9AA7), errorContainer = Color(0xFF49232D), onErrorContainer = Color(0xFFFFD9DE)
+) else lightColorScheme(
+    primary = Violet, onPrimary = Color.White, primaryContainer = Lavender, onPrimaryContainer = Ink,
+    secondary = Violet, secondaryContainer = Lavender, onSecondaryContainer = Ink,
+    surface = Color.White, background = Background, onSurface = Ink, onBackground = Ink,
+    onSurfaceVariant = Muted, surfaceVariant = Color(0xFFEFEDF5), outline = Line,
+    error = Danger, errorContainer = DangerSoft, onErrorContainer = Danger
+)

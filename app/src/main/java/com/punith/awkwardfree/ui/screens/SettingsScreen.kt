@@ -44,6 +44,8 @@ internal fun SettingsScreen(
     automaticSnapshotHealthy: Boolean,
     quietHoursEnabled: Boolean,
     setQuietHours: (Boolean) -> Unit,
+    themeMode: String = "System",
+    onThemeMode: (String) -> Unit = {},
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -60,14 +62,22 @@ internal fun SettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 112.dp)),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp)),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        BackHeader("Settings", back)
-        Heading("YOUR SPACE", "Make it yours.", "Payment details, reminders and your data in one place.")
+        Text("Settings", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Make it yours.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
 
         ProfileCard(trimmedName, accountEmail, openAccount)
 
+        SectionLabel("APPEARANCE")
+        SettingsGroup {
+            listOf("System", "Light", "Dark").forEach { mode ->
+                SettingsRow(Icons.Outlined.Settings, mode, if (mode == "System") "Follow your device" else "$mode appearance", Modifier.clickable { onThemeMode(mode) }) {
+                    RadioButton(selected = themeMode == mode, onClick = null)
+                }
+            }
+        }
         SectionLabel("PAYMENTS")
         Input(name, { name = it }, "Your name (optional)", "How friends see you")
         Input(upi, { upi = it }, "Your UPI ID", "yourname@upi")
@@ -76,7 +86,7 @@ internal fun SettingsScreen(
         } else {
             Text(
                 "Included in your payment link and reminder messages. Double-check it before sharing.",
-                color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
             )
         }
         Button(
@@ -93,7 +103,7 @@ internal fun SettingsScreen(
                 currentUpi.trim().length <= 200 && currentUpi.trim().matches(UpiPattern),
             modifier = Modifier.fillMaxWidth()
         ) { Text("Show my UPI QR") }
-        Text("Uses your saved name and UPI ID. Save changes before sharing.", color = Muted, fontSize = 12.sp)
+        Text("Uses your saved name and UPI ID. Save changes before sharing.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
 
         SectionLabel("NOTIFICATIONS")
         SettingsGroup {
@@ -146,7 +156,7 @@ internal fun SettingsScreen(
         }
         Text(
             "Manual backup files contain names, phone numbers, dues and your UPI ID. Keep them private. Android backup is automatic only when enabled and may be delayed.",
-            color = Muted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
+            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
         )
 
         SectionLabel("ABOUT")
@@ -194,14 +204,14 @@ private fun ProfileCard(name: String, accountEmail: String?, onClick: () -> Unit
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp,
+        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp,
         modifier = Modifier.padding(start = 4.dp, top = 6.dp)
     )
 }
 
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White), content = content)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), content = content)
 }
 
 @Composable
@@ -221,8 +231,8 @@ private fun SettingsRow(
             Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
         }
         trailing()
     }
@@ -230,10 +240,10 @@ private fun SettingsRow(
 
 @Composable
 private fun Chevron() {
-    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Muted)
+    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(color = Line, modifier = Modifier.padding(start = 70.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 70.dp))
 }
