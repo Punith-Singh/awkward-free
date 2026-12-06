@@ -8,13 +8,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import com.punith.awkwardfree.data.*
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
 import com.punith.awkwardfree.navigation.*
 import com.punith.awkwardfree.reminders.*
 import com.punith.awkwardfree.ui.theme.*
@@ -63,24 +64,40 @@ class MainActivity : ComponentActivity() {
                 window.decorView.systemUiVisibility = if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
             }
             MaterialTheme(colorScheme = scheme, typography = appTypography(), shapes = appShapes()) {
-            val auth = remember { if (FirebaseApp.getApps(this).isEmpty()) null else FirebaseAuth.getInstance() }
-            var user by remember { mutableStateOf(auth?.currentUser) }
-            DisposableEffect(auth) {
-                val listener = FirebaseAuth.AuthStateListener { user = it.currentUser; updateBalanceWidgets(this@MainActivity) }
-                auth?.addAuthStateListener(listener)
-                onDispose { auth?.removeAuthStateListener(listener) }
-            }
-            val uid = user?.uid
+            val previousOwners = remember { previousLocalOwners(this@MainActivity) }
+            var sourceSelected by remember { mutableStateOf(localDataSelected(this@MainActivity) || previousOwners.isEmpty()) }
+            var uid by remember { mutableStateOf(localDataOwner(this@MainActivity)) }
+            if (!sourceSelected) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Keep your existing data", style = MaterialTheme.typography.headlineMedium)
+                        Text("Sign-in is no longer needed. Choose which records stored on this device to continue using. Other records are not deleted or combined.")
+                        (listOf<String?>(null) + previousOwners).forEachIndexed { index, owner ->
+                            val old = remember(owner) { Store(this@MainActivity, owner) }
+                            val label = if (owner == null) "Device / guest data" else old.displayName.ifBlank { "Previous local data $index" }
+                            OutlinedButton(onClick = {
+                                chooseLocalData(this@MainActivity, owner)
+                                uid = owner
+                                sourceSelected = true
+                                updateBalanceWidgets(this@MainActivity)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("$label · ${old.read().size} records")
+                            }
+                        }
+                    }
+                }
+            } else {
             val store = remember(uid) { Store(this, uid) }
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
-                key(uid) { AwkwardApp(store, auth, user?.email, quickAddPending, { quickAddPending = false }, pendingNotification, themeMode = mode, onThemeMode = { mode = it; prefs.edit().putString("theme", it).apply() }) { pendingNotification = null } }
+                key(uid) { AwkwardApp(store, uid.orEmpty(), quickAddPending, { quickAddPending = false }, pendingNotification, themeMode = mode, onThemeMode = { mode = it; prefs.edit().putString("theme", it).apply() }) { pendingNotification = null } }
             } else {
                 OnboardingScreen {
                     onboardingPrefs.edit().putBoolean("complete", true).apply()
                     onboardingComplete = true
                 }
+            }
             }
         } }
     }
