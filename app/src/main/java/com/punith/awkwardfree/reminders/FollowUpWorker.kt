@@ -13,8 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.*
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
+import com.punith.awkwardfree.data.localDataOwner
 import com.punith.awkwardfree.MainActivity
 import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
@@ -47,7 +46,7 @@ class FollowUpWorker(context: Context, params: WorkerParameters) : Worker(contex
         val owner = inputData.getString(KEY_OWNER) ?: return Result.failure()
         val dueId = inputData.getString(KEY_DUE) ?: return Result.failure()
         val stamp = inputData.getLong(KEY_NUDGED, 0L)
-        val active = if (FirebaseApp.getApps(applicationContext).isEmpty()) "" else FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        val active = localDataOwner(applicationContext).orEmpty()
         if (active != owner) return Result.success()
         val store = Store(applicationContext, owner.ifEmpty { null })
         if (!store.remindersEnabled) return Result.success()
