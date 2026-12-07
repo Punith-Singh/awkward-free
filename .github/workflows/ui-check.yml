@@ -1,7 +1,7 @@
 name: Android emulator screenshots
 on:
   push:
-    branches: [figma-ui-refinement, refactor/separate-screens, feature/reminders-payments-backup, feature/firebase-email-auth]
+    branches: [main]
   workflow_dispatch:
 jobs:
   screenshots:
