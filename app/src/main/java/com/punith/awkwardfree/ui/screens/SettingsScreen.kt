@@ -4,6 +4,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -16,7 +19,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,8 @@ internal fun SettingsScreen(
     var upi by rememberSaveable(currentUpi) { mutableStateOf(currentUpi) }
     var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
     var showQr by remember { mutableStateOf(false) }
+    var editingProfile by rememberSaveable { mutableStateOf(false) }
+    var advancedReminders by rememberSaveable { mutableStateOf(false) }
     val trimmedUpi = upi.trim()
     val trimmedName = name.trim()
     val upiInvalid = trimmedUpi.isNotEmpty() && !trimmedUpi.matches(UpiPattern)
@@ -76,87 +80,183 @@ internal fun SettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 112.dp)),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp)),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Settings", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Make it yours.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-
-        ProfileCard(trimmedName)
+        ProfileCard(
+            name = currentName.trim(),
+            upi = currentUpi.trim(),
+            onEdit = { editingProfile = !editingProfile },
+        )
 
         SectionLabel("APPEARANCE")
         SettingsGroup {
-            listOf("System", "Light", "Dark").forEach { mode ->
-                SettingsRow(Icons.Outlined.Settings, mode, if (mode == "System") "Follow your device" else "$mode appearance", Modifier.clickable { onThemeMode(mode) }) {
-                    RadioButton(selected = themeMode == mode, onClick = null)
-                }
+            Column(
+                Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("App theme", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                ThemeSelector(themeMode, onThemeMode)
+                Text(
+                    when (themeMode) {
+                        "Light" -> "Always use the light appearance."
+                        "Dark" -> "Always use the dark appearance."
+                        else -> "Matches your device appearance automatically."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        SectionLabel("PAYMENTS")
-        Input(name, { name = it }, "Your name (optional)", "How friends see you")
-        Input(upi, { upi = it }, "Your UPI ID", "yourname@upi")
-        if (upiInvalid) {
-            Text("Enter a valid UPI ID, like name@bank.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
-        } else {
-            Text(
-                "Included in your payment link and reminder messages. Double-check it before sharing.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(start = 4.dp)
-            )
-        }
-        Button(
-            onClick = { save(trimmedUpi, trimmedName) },
-            enabled = changed && !upiInvalid,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(17.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Line, disabledContentColor = Muted)
-        ) { Text("Save changes", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 
-        OutlinedButton(
-            onClick = { showQr = true },
-            enabled = currentName.trim().isNotEmpty() && currentName.trim().length <= 200 &&
-                currentUpi.trim().length <= 200 && currentUpi.trim().matches(UpiPattern),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Show my UPI QR") }
-        Text("Uses your saved name and UPI ID. Save changes before sharing.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        SectionLabel("PAYMENTS")
+        SettingsGroup {
+            SettingsRow(
+                icon = Icons.Outlined.AccountCircle,
+                title = "Payment profile",
+                subtitle = if (currentUpi.isBlank()) "Set your name and UPI ID" else currentUpi,
+                modifier = Modifier.clickable(role = Role.Button) { editingProfile = !editingProfile },
+            ) {
+                Icon(
+                    if (editingProfile) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (editingProfile) {
+                Column(
+                    Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Input(name, { name = it }, "Your name (optional)", "How friends see you")
+                    Input(upi, { upi = it }, "Your UPI ID", "yourname@upi")
+                    Text(
+                        if (upiInvalid) "Enter a valid UPI ID, like name@bank."
+                        else "Included in your payment links. Check your details before sharing.",
+                        color = if (upiInvalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(
+                        onClick = {
+                            save(trimmedUpi, trimmedName)
+                            editingProfile = false
+                        },
+                        enabled = changed && !upiInvalid,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        Text("Save changes")
+                    }
+                }
+            }
+            RowDivider()
+            val canShareQr = currentName.trim().isNotEmpty() && currentName.trim().length <= 200 &&
+                currentUpi.trim().length <= 200 && currentUpi.trim().matches(UpiPattern)
+            SettingsRow(
+                icon = Icons.Outlined.QrCode,
+                title = "My UPI QR",
+                subtitle = if (canShareQr) "Show or share your payment QR" else "Save your name and UPI ID first",
+                modifier = Modifier.clickable(enabled = canShareQr, role = Role.Button) { showQr = true },
+            ) {
+                Chevron()
+            }
+        }
 
         SectionLabel("NOTIFICATIONS")
         SettingsGroup {
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
                 title = "Due-date reminders",
-                subtitle = "Daily reminders for upcoming and overdue payments. Android may delay delivery.",
-                modifier = Modifier.toggleable(value = remindersEnabled, role = Role.Switch, onValueChange = setReminders)
+                subtitle = if (remindersEnabled) "Daily reminders enabled" else "Upcoming and overdue payments",
+                modifier = Modifier.toggleable(
+                    value = remindersEnabled, role = Role.Switch, onValueChange = setReminders,
+                ),
             ) {
-                Switch(
-                    checked = remindersEnabled,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Violet, checkedThumbColor = Color.White)
+                Switch(checked = remindersEnabled, onCheckedChange = null)
+            }
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Outlined.Schedule,
+                title = "Reminder preferences",
+                subtitle = "%02d:00 · %d day(s) before due".format(reminderHour, leadDays),
+                modifier = Modifier.clickable(role = Role.Button) { advancedReminders = !advancedReminders },
+            ) {
+                Icon(
+                    if (advancedReminders) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-
-        SettingsGroup {
-            SettingsRow(icon = Icons.Outlined.Bedtime, title = "Quiet hours", subtitle = "Pause reminders from 10 PM to 8 AM, local time.",
-                modifier = Modifier.toggleable(value = quietHoursEnabled, role = Role.Switch, onValueChange = setQuietHours)) {
-                Switch(checked = quietHoursEnabled, onCheckedChange = null)
-            }
-        }
-        SettingsGroup {
-            SettingsRow(Icons.Outlined.Notifications, "Payments to make", "Remind me about money I owe.",
-                Modifier.toggleable(payables, role = Role.Switch) { payables = it; val value = it; enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindPayables = value } } }) { Switch(payables, null) }
-            RowDivider()
-            SettingsRow(Icons.Outlined.Notifications, "Payments to collect", "Remind me about money owed to me.",
-                Modifier.toggleable(receivables, role = Role.Switch) { receivables = it; val value = it; enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindReceivables = value } } }) { Switch(receivables, null) }
-            RowDivider()
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Daily reminder time · %02d:00".format(reminderHour))
-                Slider(value = reminderHour.toFloat(), onValueChange = { reminderHour = it.toInt() },
-                    onValueChangeFinished = { val value = reminderHour; enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderHour = value; scheduleReminders(appContext, reminderStore.remindersEnabled, replace = true) } } },
-                    valueRange = 8f..21f, steps = 12)
-                Text("Remind $leadDays day(s) before the due date")
-                Slider(value = leadDays.toFloat(), onValueChange = { leadDays = it.toInt() },
-                    onValueChangeFinished = { val value = leadDays; enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderLeadDays = value } } }, valueRange = 0f..7f, steps = 6)
-                Text("Overdue payments continue to appear until settled.", style = MaterialTheme.typography.bodySmall)
+            if (advancedReminders) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Outlined.Bedtime,
+                    title = "Quiet hours",
+                    subtitle = "Pause reminders from 10 PM to 8 AM",
+                    modifier = Modifier.toggleable(
+                        value = quietHoursEnabled, role = Role.Switch, onValueChange = setQuietHours,
+                    ),
+                ) {
+                    Switch(checked = quietHoursEnabled, onCheckedChange = null)
+                }
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = "Payments to make",
+                    subtitle = "Money you owe",
+                    modifier = Modifier.toggleable(payables, role = Role.Switch) { value ->
+                        payables = value
+                        enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindPayables = value } }
+                    },
+                ) {
+                    Switch(payables, null)
+                }
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = "Payments to collect",
+                    subtitle = "Money owed to you",
+                    modifier = Modifier.toggleable(receivables, role = Role.Switch) { value ->
+                        receivables = value
+                        enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindReceivables = value } }
+                    },
+                ) {
+                    Switch(receivables, null)
+                }
+                RowDivider()
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Daily reminder time · %02d:00".format(reminderHour))
+                    Slider(
+                        value = reminderHour.toFloat(),
+                        onValueChange = { reminderHour = it.toInt() },
+                        onValueChangeFinished = {
+                            val value = reminderHour
+                            enqueueIO {
+                                withContext(Dispatchers.IO) {
+                                    reminderStore.reminderHour = value
+                                    scheduleReminders(appContext, reminderStore.remindersEnabled, replace = true)
+                                }
+                            }
+                        },
+                        valueRange = 8f..21f, steps = 12,
+                    )
+                    Text("Remind $leadDays day(s) before the due date")
+                    Slider(
+                        value = leadDays.toFloat(),
+                        onValueChange = { leadDays = it.toInt() },
+                        onValueChangeFinished = {
+                            val value = leadDays
+                            enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderLeadDays = value } }
+                        },
+                        valueRange = 0f..7f, steps = 6,
+                    )
+                    Text(
+                        "Android may delay delivery. Overdue payments remain until settled.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         SectionLabel("BACKUP & RESTORE")
@@ -239,25 +339,64 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun ProfileCard(name: String) {
+private fun ProfileCard(name: String, upi: String, onEdit: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Deep)
-            .padding(18.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Deep)
+            .clickable(role = Role.Button, onClick = onEdit)
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(52.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) {
-            Text(name.take(1).uppercase().ifEmpty { "A" }, color = Deep, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp)
+        Box(Modifier.size(42.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) {
+            Text(
+                name.take(1).uppercase().ifEmpty { "A" },
+                color = Deep, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp,
+            )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                name.ifEmpty { "Your profile" }, color = Color.White, fontWeight = FontWeight.ExtraBold,
-                fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                name.ifEmpty { "Your profile" },
+                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "Stored on this device · No account needed", color = SoftLavender, fontSize = 12.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis
+                upi.ifEmpty { "Add your payment details" },
+                color = SoftLavender, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        Text("Edit", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ThemeSelector(selectedMode: String, onSelect: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceVariant)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        listOf("System", "Light", "Dark").forEach { mode ->
+            val selected = selectedMode == mode
+            val shape = RoundedCornerShape(11.dp)
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(shape)
+                    .background(if (selected) scheme.primary else Color.Transparent)
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(mode) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    mode,
+                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -272,7 +411,14 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), content = content)
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(scheme.surface)
+            .border(1.dp, scheme.outline.copy(alpha = .45f), shape),
+        content = content,
+    )
 }
 
 @Composable
@@ -284,16 +430,16 @@ private fun SettingsRow(
     trailing: @Composable () -> Unit = {}
 ) {
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(Modifier.size(40.dp).background(Lavender, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(34.dp).background(Lavender, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Violet, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp)
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
         }
         trailing()
     }
@@ -306,5 +452,5 @@ private fun Chevron() {
 
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 70.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 56.dp))
 }
