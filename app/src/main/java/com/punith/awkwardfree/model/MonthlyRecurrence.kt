@@ -13,8 +13,8 @@ internal fun materializeMonthly(dues: List<Due>, today: LocalDate): List<Due> {
     val created = mutableListOf<Due>()
     val updated = dues.map { root ->
         if (!root.repeatMonthly) return@map root
-        val anchor = runCatching { LocalDate.parse(root.date) }.getOrNull() ?: return@map root
-        val cursor = runCatching { LocalDate.parse(root.recurrenceThrough.ifBlank { root.date }) }.getOrNull() ?: return@map root
+        val anchor = runCatching { root.dueDate }.getOrNull() ?: return@map root
+        val cursor = runCatching { root.recurrenceDate ?: root.dueDate }.getOrNull() ?: return@map root
         var month = YearMonth.from(cursor).plusMonths(1)
         var through = cursor
         var generated = 0
@@ -39,8 +39,7 @@ internal fun materializeMonthly(dues: List<Due>, today: LocalDate): List<Due> {
 
 /** Preserve the cursor when stopped; do not create entries for months while stopped. */
 internal fun recurrenceCursorForSave(existing: Due?, date: LocalDate, repeat: Boolean, today: LocalDate): String {
-    val sameDate = existing != null && existing.date == date.toString()
-    if (sameDate && existing != null) {
+    if (existing != null && existing.date == date.toString()) {
         if (repeat && !existing.repeatMonthly && existing.recurrenceThrough.isNotBlank()) {
             return maxOf(today, date).toString()
         }
