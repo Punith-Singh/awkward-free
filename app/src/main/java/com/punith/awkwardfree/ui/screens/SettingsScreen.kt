@@ -285,73 +285,73 @@ internal fun SettingsScreen(
                 ),
             ) { Switch(checked = remindersEnabled, onCheckedChange = null) }
             RowDivider()
-        SettingsRow(
-            icon = Icons.Outlined.Bedtime,
-            title = "Quiet hours",
-            subtitle = "Pause reminders from 10 PM to 8 AM",
-            modifier = Modifier.toggleable(
-                value = quietHoursEnabled, role = Role.Switch, onValueChange = setQuietHours,
-            ),
-        ) {
-            Switch(checked = quietHoursEnabled, onCheckedChange = null)
-        }
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Outlined.Notifications,
-            title = "Payments to make",
-            subtitle = "Money you owe",
-            modifier = Modifier.toggleable(payables, role = Role.Switch) { value ->
-                payables = value
-                enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindPayables = value } }
-            },
-        ) {
-            Switch(payables, null)
-        }
-        RowDivider()
-        SettingsRow(
-            icon = Icons.Outlined.Notifications,
-            title = "Payments to collect",
-            subtitle = "Money owed to you",
-            modifier = Modifier.toggleable(receivables, role = Role.Switch) { value ->
-                receivables = value
-                enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindReceivables = value } }
-            },
-        ) {
-            Switch(receivables, null)
-        }
-        RowDivider()
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Daily reminder time · %02d:00".format(reminderHour))
-            Slider(
-                value = reminderHour.toFloat(),
-                onValueChange = { reminderHour = it.toInt() },
-                onValueChangeFinished = {
-                    val value = reminderHour
-                    enqueueIO {
-                        withContext(Dispatchers.IO) {
-                            reminderStore.reminderHour = value
-                            scheduleReminders(appContext, reminderStore.remindersEnabled, replace = true)
+            SettingsRow(
+                icon = Icons.Outlined.Bedtime,
+                title = "Quiet hours",
+                subtitle = "Pause reminders from 10 PM to 8 AM",
+                modifier = Modifier.toggleable(
+                    value = quietHoursEnabled, role = Role.Switch, onValueChange = setQuietHours,
+                ),
+            ) {
+                Switch(checked = quietHoursEnabled, onCheckedChange = null)
+            }
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Outlined.Notifications,
+                title = "Payments to make",
+                subtitle = "Money you owe",
+                modifier = Modifier.toggleable(payables, role = Role.Switch) { value ->
+                    payables = value
+                    enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindPayables = value } }
+                },
+            ) {
+                Switch(payables, null)
+            }
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Outlined.Notifications,
+                title = "Payments to collect",
+                subtitle = "Money owed to you",
+                modifier = Modifier.toggleable(receivables, role = Role.Switch) { value ->
+                    receivables = value
+                    enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindReceivables = value } }
+                },
+            ) {
+                Switch(receivables, null)
+            }
+            RowDivider()
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Daily reminder time · %02d:00".format(reminderHour))
+                Slider(
+                    value = reminderHour.toFloat(),
+                    onValueChange = { reminderHour = it.toInt() },
+                    onValueChangeFinished = {
+                        val value = reminderHour
+                        enqueueIO {
+                            withContext(Dispatchers.IO) {
+                                reminderStore.reminderHour = value
+                                scheduleReminders(appContext, reminderStore.remindersEnabled, replace = true)
+                            }
                         }
-                    }
-                },
-                valueRange = 8f..21f, steps = 12,
-            )
-            Text("Remind $leadDays day(s) before the due date")
-            Slider(
-                value = leadDays.toFloat(),
-                onValueChange = { leadDays = it.toInt() },
-                onValueChangeFinished = {
-                    val value = leadDays
-                    enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderLeadDays = value } }
-                },
-                valueRange = 0f..7f, steps = 6,
-            )
-            Text(
-                "Android may delay delivery. Overdue payments remain until settled.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+                    },
+                    valueRange = 8f..21f, steps = 12,
+                )
+                Text("Remind $leadDays day(s) before the due date")
+                Slider(
+                    value = leadDays.toFloat(),
+                    onValueChange = { leadDays = it.toInt() },
+                    onValueChangeFinished = {
+                        val value = leadDays
+                        enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderLeadDays = value } }
+                    },
+                    valueRange = 0f..7f, steps = 6,
+                )
+                Text(
+                    "Android may delay delivery. Overdue payments remain until settled.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
     if (showPrivacy) {
