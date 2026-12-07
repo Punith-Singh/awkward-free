@@ -32,11 +32,12 @@ import com.punith.awkwardfree.util.*
     var paymentError by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         BackHeader(if (d.settled) "Settled" else "Open tab", back)
-        Heading("The little details", "${d.name}’s tab.", d.reason)
-        Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Pill(if (d.settled) "SETTLED" else "OPEN TAB", Color(0xFF4D427C), Color(0xFFE4DFFF)); Text("✦", color = Lime, fontSize = 21.sp) }
+        Text(d.name, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Text(d.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (d.settled) "Settled" else "Open tab", color = Color(0xFFE4DFFF), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.Start))
             Text(if (d.settled) "TOTAL TAB" else "REMAINING", color = Color(0xFFD2C9FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp)
+            Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp)
             if (d.paidAmount.toBigDecimalOrNull() != null && d.paidAmount.toBigDecimal() > BigDecimal.ZERO) Text("Paid ${money(d.paidAmount)} of ${money(d.amount)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
             Text("Due ${dateLabel(d.date)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
             if (d.repeatMonthly) Text("Repeats monthly · edit this tab to stop", color = Color(0xFFDCD5FF), fontSize = 12.sp)

@@ -227,7 +227,11 @@ import com.punith.awkwardfree.ui.theme.*
                     }
                     ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = "friends" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
-                "split" -> SplitDueScreen(dues, { back() }) { entries -> update(entries + dues); navigate("home") }
+                "split" -> SplitDueScreen(dues, { back() }) { entries ->
+                    update(entries + dues)
+                    navigate("home")
+                    scope.launch { snackbarHost.showSnackbar("Split added", duration = SnackbarDuration.Short) }
+                }
                 "splitGroup" -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
                 "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" }, { d -> model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 "settled" -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" })
@@ -240,14 +244,30 @@ import com.punith.awkwardfree.ui.theme.*
                     } else {
                         listOf(due) + dues
                     }
+                    val wasEditing = model.editing
                     update(updated)
                     model.selectedId = due.id
-                    if (!model.editing) {
-                        model.detailOrigin = model.addOrigin
-                    }
                     model.editing = false
                     model.duplicateOf = null
-                    model.screen = "details"
+                    if (wasEditing) {
+                        model.screen = "details"
+                    } else {
+                        model.detailOrigin = "home"
+                        model.screen = "home"
+                        snackbarHost.currentSnackbarData?.dismiss()
+                        scope.launch {
+                            val result = snackbarHost.showSnackbar(
+                                "Tab added",
+                                actionLabel = "Open tab",
+                                duration = SnackbarDuration.Short,
+                            )
+                            if (result == SnackbarResult.ActionPerformed && model.screen == "home") {
+                                model.selectedId = due.id
+                                model.detailOrigin = "home"
+                                model.screen = "details"
+                            }
+                        }
+                    }
                 }
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -257,7 +277,10 @@ import com.punith.awkwardfree.ui.theme.*
         }
     }
     if (model.screen == "details") {
-        ModalBottomSheet(onDismissRequest = { back() }) {
+        ModalBottomSheet(
+            onDismissRequest = { back() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             Box(Modifier.fillMaxWidth()) {
             if (selected != null) DetailScreen(selected, { back() }, { model.editing = true; model.screen = "add" }, { model.selectedId = selected.id; model.screen = "nudge" }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); model.selectedId = null; model.screen = "home" }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { model.duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", splitGroupId = ""); model.editing = false; model.screen = "add" }, reminderEnabled, {
                 scheduleFollowUp(context, localOwner, selected.id, selected.lastNudged)

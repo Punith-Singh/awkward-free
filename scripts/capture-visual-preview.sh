@@ -69,4 +69,30 @@ select("Add a due", "visual-preview/add.png")
 select("I owe them", "visual-preview/add-payable.png")
 select("They owe me")
 select("Create tab", "visual-preview/add-validation.png")
+select("Split expense", "visual-preview/split-expense.png")
+def enter_field(index, value):
+    run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
+    root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
+    fields = [node for node in root.iter("node") if node.attrib.get("class") == "android.widget.EditText"]
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", fields[index].attrib["bounds"]))
+    run("adb", "shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    run("adb", "shell", "input", "text", value)
+    run("adb", "shell", "input", "keyevent", "4")
+    time.sleep(1)
+
+enter_field(0, "600")
+enter_field(1, "Dinner")
+select("Continue", "visual-preview/split-people.png")
+run("adb", "shell", "input", "keyevent", "4")
+time.sleep(1)
+run("adb", "shell", "input", "keyevent", "4")
+time.sleep(2)
+enter_field(0, "500")
+enter_field(1, "Ananya")
+enter_field(2, "Lunch")
+select("Create tab", "visual-preview/home-after-create.png")
+run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
+root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
+values = [value for node in root.iter("node") for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", ""))]
+assert any("+₹500" in value for value in values), f"Expected ₹500 net balance after creating tab: {values}"
 PY
