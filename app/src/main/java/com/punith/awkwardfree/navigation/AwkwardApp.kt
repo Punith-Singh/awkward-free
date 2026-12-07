@@ -199,7 +199,25 @@ import com.punith.awkwardfree.ui.theme.*
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (visibleScreen) {
-                "home" -> DuesDashboard(dues, { navigate("friends") }, { model.addOrigin = "home"; navigate("add") }, { d -> model.detailOrigin = "home"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "home"; model.selectedId = d.id; model.screen = "nudge" })
+                "home" -> DuesDashboard(
+                    dues = dues,
+                    friends = { navigate("friends") },
+                    add = {
+                        model.addOrigin = "home"
+                        navigate("add")
+                    },
+                    details = { due ->
+                        model.detailOrigin = "home"
+                        model.selectedId = due.id
+                        model.screen = "details"
+                    },
+                    nudge = { due ->
+                        model.detailOrigin = "home"
+                        model.selectedId = due.id
+                        model.screen = "nudge"
+                    },
+                    animateBalances = model.screen == "home",
+                )
                 "friends" -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = "friendDetails" }, { d -> model.detailOrigin = "friends"; model.selectedId = d.id; model.screen = "nudge" }, { id -> model.splitGroupId = id; model.screen = "splitGroup" }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) })
                 "friendDetails" -> {
                     val reference = dues.firstOrNull { it.id == model.friendReferenceId }
