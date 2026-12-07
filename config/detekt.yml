@@ -12,8 +12,6 @@ naming:
   active: false
 comments:
   active: false
-formatting:
-  active: false
 exceptions:
   active: false
 performance:
