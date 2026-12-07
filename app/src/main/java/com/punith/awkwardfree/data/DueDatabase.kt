@@ -40,13 +40,13 @@ internal data class DueRow(
     companion object {
         fun from(owner: String, position: Int, due: Due) = DueRow(
             owner = owner, id = due.id, position = position, name = due.name,
-            amountPaise = due.amount.toBigDecimal().movePointRight(2).longValueExact(),
-            reason = due.reason, dueEpochDay = LocalDate.parse(due.date).toEpochDay(),
+            amountPaise = due.totalValue.movePointRight(2).longValueExact(),
+            reason = due.reason, dueEpochDay = due.dueDate.toEpochDay(),
             phone = due.phone, settled = due.settled, lastNudged = due.lastNudged,
-            paidPaise = due.paidAmount.toBigDecimal().movePointRight(2).longValueExact(),
+            paidPaise = due.paidValue.movePointRight(2).longValueExact(),
             owedByMe = due.owedByMe, nudgeHistory = due.nudgeHistory.joinToString(","),
             repeatMonthly = due.repeatMonthly,
-            recurrenceEpochDay = due.recurrenceThrough.takeIf { it.isNotEmpty() }?.let { LocalDate.parse(it).toEpochDay() },
+            recurrenceEpochDay = due.recurrenceDate?.toEpochDay(),
             splitGroupId = due.splitGroupId
         )
     }
@@ -88,7 +88,7 @@ internal interface DueDao {
     }
 }
 
-@Database(entities = [DueRow::class, ImportedOwner::class], version = 1, exportSchema = false)
+@Database(entities = [DueRow::class, ImportedOwner::class], version = 1, exportSchema = true)
 internal abstract class DueDatabase : RoomDatabase() {
     abstract fun dues(): DueDao
 

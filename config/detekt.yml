@@ -1,0 +1,32 @@
+# Correctness gate. Broader maintainability findings are tracked by the separate report.
+# Activate additional rules incrementally instead of concealing legacy debt.
+build:
+  maxIssues: 0
+config:
+  validation: true
+complexity:
+  active: false
+style:
+  active: false
+naming:
+  active: false
+comments:
+  active: false
+exceptions:
+  active: false
+performance:
+  active: false
+potential-bugs:
+  active: true
+  UnsafeCallOnNullableType:
+    active: true
+  UnreachableCode:
+    active: true
+  UnusedUnaryOperator:
+    active: true
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  LateinitUsage:
+    active: false
+  UnsafeCast:
+    active: false

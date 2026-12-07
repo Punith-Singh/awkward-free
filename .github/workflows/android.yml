@@ -19,3 +19,16 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - name: Kotlin correctness and formatting reports
+        run: bash ./gradlew :app:detekt :app:ktlintCheck
+      - name: Domain coverage
+        run: bash ./gradlew :app:debugCoverage :app:verifyDomainCoverage
+      - name: Upload quality reports and Room schema
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-quality
+          path: |
+            app/build/reports/
+            app/schemas/
+          if-no-files-found: warn
