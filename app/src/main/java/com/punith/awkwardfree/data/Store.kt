@@ -19,6 +19,7 @@ internal class Store(context: Context, userId: String? = null) {
     private val ownerKey = userId.orEmpty()
     private val storageLock = storageLocks.computeIfAbsent(ownerKey) { Any() }
     private companion object { val storageLocks = java.util.concurrent.ConcurrentHashMap<String, Any>() }
+    @Volatile
     var automaticSnapshotHealthy: Boolean = true
         private set
 
@@ -30,7 +31,19 @@ internal class Store(context: Context, userId: String? = null) {
             runCatching { migrated.writeText("1") }
         }
     }
-    private fun snapshotForBackup() { automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup) }
+    private fun snapshotForBackup() = synchronized(storageLock) {
+        // Room is authoritative. Rebuild the compatibility copy before each snapshot
+        // so a previous failed preference write cannot publish stale payment data.
+        if (dao.imported(ownerKey) != 0) {
+            val records = dao.read(ownerKey).map { it.toDue() }
+            val saved = prefs.edit().putString("dues", encodeDues(records).toString()).commit()
+            if (!saved) {
+                automaticSnapshotHealthy = false
+                return@synchronized
+            }
+        }
+        automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup)
+    }
     var upi: String
         get() = prefs.getString("upi", "") ?: ""
         set(value) { prefs.edit().putString("upi", value).apply(); snapshotForBackup() }
