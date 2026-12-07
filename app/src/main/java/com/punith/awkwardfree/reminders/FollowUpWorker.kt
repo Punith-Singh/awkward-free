@@ -38,8 +38,9 @@ private fun enqueueFollowUp(context: Context, owner: String, dueId: String, last
 }
 
 internal fun scheduleFollowUp(context: Context, owner: String, dueId: String, lastNudged: Long) {
-    val store = Store(context, owner.ifEmpty { null })
-    val whenToRun = outsideQuietHours(ZonedDateTime.now().plusDays(3), store.quietHoursEnabled)
+    val prefsName = if (owner.isEmpty()) "awkward_free" else "awkward_free_user_$owner"
+    val quiet = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).getBoolean("quiet_hours", true)
+    val whenToRun = outsideQuietHours(ZonedDateTime.now().plusDays(3), quiet)
     enqueueFollowUp(context, owner, dueId, lastNudged, whenToRun, ExistingWorkPolicy.REPLACE)
 }
 
