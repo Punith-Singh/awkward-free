@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import com.punith.awkwardfree.data.*
 import com.punith.awkwardfree.navigation.*
@@ -93,7 +95,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } else {
-            val store = remember(uid) { Store(this@MainActivity, uid) }
+            val loadedStore by produceState<Store?>(null, uid) {
+                value = null
+                value = withContext(Dispatchers.IO) { Store(applicationContext, uid) }
+            }
+            val store = loadedStore
+            if (store == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+            } else {
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
@@ -103,6 +112,7 @@ class MainActivity : ComponentActivity() {
                     onboardingPrefs.edit().putBoolean("complete", true).apply()
                     onboardingComplete = true
                 }
+            }
             }
             }
             }
