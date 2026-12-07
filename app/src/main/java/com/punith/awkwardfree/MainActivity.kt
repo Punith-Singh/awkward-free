@@ -95,13 +95,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } else {
-            val loadedStore by produceState<Store?>(null, uid) {
-                value = null
-                value = withContext(Dispatchers.IO) { Store(applicationContext, uid) }
+            var loadedStore by remember(uid) { mutableStateOf<Store?>(null) }
+            var storeLoadFailed by remember(uid) { mutableStateOf(false) }
+            var loadAttempt by remember(uid) { mutableIntStateOf(0) }
+            LaunchedEffect(uid, loadAttempt) {
+                storeLoadFailed = false
+                try {
+                    loadedStore = withContext(Dispatchers.IO) { Store(applicationContext, uid) }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    storeLoadFailed = true
+                }
             }
             val store = loadedStore
             if (store == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    if (storeLoadFailed) {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            Text("Could not open local data.")
+                            TextButton(onClick = { loadAttempt++ }) { Text("Retry") }
+                        }
+                    } else CircularProgressIndicator()
+                }
             } else {
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
