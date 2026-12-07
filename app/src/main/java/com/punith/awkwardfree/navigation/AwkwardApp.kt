@@ -11,6 +11,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.core.content.ContextCompat
@@ -47,11 +50,24 @@ import com.punith.awkwardfree.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun AwkwardApp(store: Store, localOwner: String, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, themeMode: String = "System", onThemeMode: (String) -> Unit = {}, onChooseLocalData: (() -> Unit)? = null, onNotificationHandled: () -> Unit = {}) {
-    var dues by remember(store) {
-        val saved = store.read()
-        val current = materializeMonthly(saved, java.time.LocalDate.now())
-        if (current != saved) store.write(current)
-        mutableStateOf(current)
+    val model: DuesViewModel = viewModel(key = "dues:$localOwner", factory = remember(store) {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = DuesViewModel(DueRepository(store)) as T
+        }
+    })
+    val dues by model.dues.collectAsState()
+    val ready by model.ready.collectAsState()
+    val storageError by model.error.collectAsState()
+    if (!ready) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (storageError == null) CircularProgressIndicator()
+            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(storageError.orEmpty())
+                TextButton(onClick = model::refresh) { Text("Retry") }
+            }
+        }
+        return
     }
     var upi by rememberSaveable { mutableStateOf(store.upi) }
     var name by rememberSaveable { mutableStateOf(store.displayName) }
@@ -72,10 +88,7 @@ import com.punith.awkwardfree.ui.theme.*
     DisposableEffect(lifecycleOwner, store) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                val saved = store.read()
-                val refreshed = materializeMonthly(saved, java.time.LocalDate.now())
-                if (refreshed != saved) store.write(refreshed)
-                dues = refreshed
+                model.refresh()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -96,13 +109,12 @@ import com.punith.awkwardfree.ui.theme.*
         if (uri != null) try { val data = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader -> val chars = CharArray(2_000_001); var size = 0; while (size < chars.size) { val n = reader.read(chars, size, chars.size - size); if (n < 0) break; size += n }; require(size <= 2_000_000); String(chars, 0, size) } ?: error("Cannot open file"); pendingBackup = store.parseBackup(data); backupStatus = "" } catch (_: Exception) { backupStatus = "This backup couldn't be read. Your current data is unchanged." }
     }
     val selected = dues.firstOrNull { it.id == selectedId }
-    fun update(items: List<Due>) { val current = materializeMonthly(items, java.time.LocalDate.now()); dues = current; store.write(current) }
+    fun update(items: List<Due>) { model.update(items) }
     fun updateWithUndo(items: List<Due>, label: String) {
         val previous = dues
         val current = materializeMonthly(items, java.time.LocalDate.now())
         val undo = DueUndo.between(previous, current)
-        dues = current
-        store.write(current)
+        model.update(current)
         if (undo != null) {
             snackbarHost.currentSnackbarData?.dismiss()
             scope.launch {
@@ -137,6 +149,9 @@ import com.punith.awkwardfree.ui.theme.*
             }
             onNotificationHandled()
         }
+    }
+    LaunchedEffect(storageError) {
+        storageError?.let { snackbarHost.showSnackbar(it) }
     }
     BackHandler(enabled = screen != "home") { back() }
     Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
@@ -189,7 +204,7 @@ import com.punith.awkwardfree.ui.theme.*
             if (selected != null && !selected.owedByMe) NudgeScreen(selected, upi, { back() }, { returnToNudge = true; screen = "settings" }, reminderEnabled) { followUp -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id == selected.id) it.recordNudgeOpened(opened) else it }); if (followUp) scheduleFollowUp(context, localOwner, selected.id, opened); screen = "details" } else EmptyFallback { screen = "home" }
         }
     }
-    pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { if (store.restore(backup)) { dues = materializeMonthly(backup.dues, java.time.LocalDate.now()); store.write(dues); upi = backup.upi; name = backup.displayName; selectedId = null; backupStatus = "Backup restored."; screen = "home" } else backupStatus = "Restore failed. Please try again."; pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } }) }
+    pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; selectedId = null; backupStatus = "Backup restored."; screen = "home" } else backupStatus = "Restore failed. Please try again." }; pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } }) }
 }
 @Composable internal fun BottomBar(screen: String, onSelect: (String) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme

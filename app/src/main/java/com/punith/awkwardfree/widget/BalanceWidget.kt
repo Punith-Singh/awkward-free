@@ -13,9 +13,19 @@ import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
 import com.punith.awkwardfree.util.money
 import java.math.BigDecimal
+import java.util.concurrent.Executors
+
+private val widgetExecutor = Executors.newSingleThreadExecutor()
 
 class BalanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        val app = context.applicationContext
+        widgetExecutor.execute { try { renderBalanceWidgets(app, manager, ids) } finally { pending?.finish() } }
+    }
+}
+
+private fun renderBalanceWidgets(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val uid = localDataOwner(context)
         val open = Store(context, uid).read().filter { !it.settled && !it.owedByMe }
         val amount = open.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
@@ -29,11 +39,10 @@ class BalanceWidget : AppWidgetProvider() {
             view.setOnClickPendingIntent(R.id.widget_add, add)
             manager.updateAppWidget(id, view)
         }
-    }
 }
 
 internal fun updateBalanceWidgets(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
     val ids = manager.getAppWidgetIds(ComponentName(context, BalanceWidget::class.java))
-    if (ids.isNotEmpty()) BalanceWidget().onUpdate(context, manager, ids)
+    if (ids.isNotEmpty()) widgetExecutor.execute { renderBalanceWidgets(context.applicationContext, manager, ids) }
 }
