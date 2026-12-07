@@ -31,7 +31,7 @@ def select(description, output=None):
     nodes = list(root.iter("node"))
     nodes.sort(key=lambda node: node.attrib.get("clickable") != "true")
     for node in nodes:
-        if (description == node.attrib.get("text", "") or
+        if (description in re.split(r"\n|, ", node.attrib.get("text", "")) or
                 description in node.attrib.get("content-desc", "").split(", ")):
             match = re.findall(r"\d+", node.attrib["bounds"])
             break
