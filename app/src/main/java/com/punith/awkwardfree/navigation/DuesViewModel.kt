@@ -55,9 +55,12 @@ internal class DuesViewModel(private val repository: DueRepository) : ViewModel(
         if (!_ready.value) return
         val requested = ++revision
         commands.trySend {
-            val restored = repository.restore(backup)
-            if (restored != null && requested == revision) _dues.value = restored
-            onResult(restored != null)
+            try {
+                val restored = repository.restore(backup)
+                if (restored != null && requested == revision) _dues.value = restored
+                onResult(restored != null)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { onResult(false) }
         }
     }
 }
