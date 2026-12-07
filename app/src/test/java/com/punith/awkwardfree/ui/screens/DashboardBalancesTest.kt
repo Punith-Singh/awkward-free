@@ -2,6 +2,7 @@ package com.punith.awkwardfree.ui.screens
 
 import java.math.BigDecimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashboardBalancesTest {
@@ -31,6 +32,16 @@ class DashboardBalancesTest {
         val next = balances("900.25", "150.50")
         assertEquals(first, interpolateBalances(first, next, 0f))
         assertEquals(next, interpolateBalances(first, next, 1f))
+    }
+
+    @Test
+    fun fiveHundredRupeesNeverOvershootsDuringCountUp() {
+        val target = balances("500.00", "0.00")
+        for (frame in 0..100) {
+            val value = interpolateBalances(DashboardBalances.Zero, target, frame / 100f)
+            assertTrue(value.net >= BigDecimal.ZERO && value.net <= BigDecimal("500.00"))
+        }
+        assertEquals(BigDecimal("500.00"), interpolateBalances(DashboardBalances.Zero, target, 1f).net)
     }
 
     @Test
