@@ -73,11 +73,12 @@ import com.punith.awkwardfree.ui.theme.*
     }
     var upi by rememberSaveable { mutableStateOf(store.upi) }
     var name by rememberSaveable { mutableStateOf(store.displayName) }
-    val context = LocalContext.current.applicationContext
+    val context = LocalContext.current
+    val appContext = context.applicationContext
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(store) { scheduleReminders(context, store.remindersEnabled) }
+    LaunchedEffect(store) { scheduleReminders(appContext, store.remindersEnabled) }
     DisposableEffect(lifecycleOwner, store) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -90,14 +91,14 @@ import com.punith.awkwardfree.ui.theme.*
     var reminderEnabled by rememberSaveable { mutableStateOf(store.remindersEnabled) }
     var quietHoursEnabled by rememberSaveable { mutableStateOf(store.quietHoursEnabled) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        reminderEnabled = granted; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = granted; scheduleReminders(context, granted) } }
+        reminderEnabled = granted; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = granted; scheduleReminders(appContext, granted) } }
         model.backupStatus = if (granted) "Daily reminders enabled." else "Notification permission was not granted."
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.enqueueIO {
             try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) } ?: error("Cannot open file")
+                    appContext.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) } ?: error("Cannot open file")
                 }
                 model.backupStatus = "Backup saved."
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -108,7 +109,7 @@ import com.punith.awkwardfree.ui.theme.*
         if (uri != null) model.enqueueIO {
             try {
                 model.pendingBackup = withContext(Dispatchers.IO) {
-                    val data = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                    val data = appContext.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
                         val chars = CharArray(2_000_001)
                         var size = 0
                         while (size < chars.size) {
@@ -196,7 +197,7 @@ import com.punith.awkwardfree.ui.theme.*
                 "add" -> AddScreen(if (model.editing) selected else model.duplicateOf, { back() }, model.duplicateOf != null, { model.screen = "split" }) { due -> update(if (model.editing) dues.map { if (it.id == due.id) due else it } else listOf(due) + dues); model.selectedId = due.id; if (!model.editing) model.detailOrigin = model.addOrigin; model.editing = false; model.duplicateOf = null; model.screen = "details" }
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(context, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
+                    else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
                 }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "home"; model.returnToNudge = false }
             }
             }
