@@ -14,6 +14,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,15 +54,17 @@ internal fun SettingsScreen(
     themeMode: String = "System",
     onThemeMode: (String) -> Unit = {},
     onChooseLocalData: (() -> Unit)? = null,
+    enqueueIO: (suspend () -> Unit) -> Unit,
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
+    val appContext = context.applicationContext
     var reminderHour by remember(reminderStore) { mutableStateOf(reminderStore.reminderHour) }
     var leadDays by remember(reminderStore) { mutableStateOf(reminderStore.reminderLeadDays) }
     var payables by remember(reminderStore) { mutableStateOf(reminderStore.remindPayables) }
     var receivables by remember(reminderStore) { mutableStateOf(reminderStore.remindReceivables) }
-    var upi by remember { mutableStateOf(currentUpi) }
-    var name by remember { mutableStateOf(currentName) }
+    var upi by rememberSaveable(currentUpi) { mutableStateOf(currentUpi) }
+    var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
     var showQr by remember { mutableStateOf(false) }
     val trimmedUpi = upi.trim()
     val trimmedName = name.trim()
@@ -137,19 +143,19 @@ internal fun SettingsScreen(
         }
         SettingsGroup {
             SettingsRow(Icons.Outlined.Notifications, "Payments to make", "Remind me about money I owe.",
-                Modifier.toggleable(payables, role = Role.Switch) { payables = it; reminderStore.remindPayables = it }) { Switch(payables, null) }
+                Modifier.toggleable(payables, role = Role.Switch) { payables = it; val value = it; enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindPayables = value } } }) { Switch(payables, null) }
             RowDivider()
             SettingsRow(Icons.Outlined.Notifications, "Payments to collect", "Remind me about money owed to me.",
-                Modifier.toggleable(receivables, role = Role.Switch) { receivables = it; reminderStore.remindReceivables = it }) { Switch(receivables, null) }
+                Modifier.toggleable(receivables, role = Role.Switch) { receivables = it; val value = it; enqueueIO { withContext(Dispatchers.IO) { reminderStore.remindReceivables = value } } }) { Switch(receivables, null) }
             RowDivider()
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Daily reminder time · %02d:00".format(reminderHour))
                 Slider(value = reminderHour.toFloat(), onValueChange = { reminderHour = it.toInt() },
-                    onValueChangeFinished = { reminderStore.reminderHour = reminderHour; scheduleReminders(context, remindersEnabled, replace = true) },
+                    onValueChangeFinished = { val value = reminderHour; enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderHour = value; scheduleReminders(appContext, reminderStore.remindersEnabled, replace = true) } } },
                     valueRange = 8f..21f, steps = 12)
                 Text("Remind $leadDays day(s) before the due date")
                 Slider(value = leadDays.toFloat(), onValueChange = { leadDays = it.toInt() },
-                    onValueChangeFinished = { reminderStore.reminderLeadDays = leadDays }, valueRange = 0f..7f, steps = 6)
+                    onValueChangeFinished = { val value = leadDays; enqueueIO { withContext(Dispatchers.IO) { reminderStore.reminderLeadDays = value } } }, valueRange = 0f..7f, steps = 6)
                 Text("Overdue payments continue to appear until settled.", style = MaterialTheme.typography.bodySmall)
             }
         }
