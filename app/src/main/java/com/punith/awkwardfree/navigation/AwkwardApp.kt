@@ -73,7 +73,7 @@ import com.punith.awkwardfree.ui.theme.*
     }
     var upi by rememberSaveable { mutableStateOf(store.upi) }
     var name by rememberSaveable { mutableStateOf(store.displayName) }
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -197,7 +197,7 @@ import com.punith.awkwardfree.ui.theme.*
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(context, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "home"; model.returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "home"; model.returnToNudge = false }
             }
             }
             if (visibleScreen in listOf("home", "friends", "settings")) BottomBar(visibleScreen,
