@@ -279,25 +279,24 @@ internal fun BottomBar(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     Box(
-        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp),
+        modifier.fillMaxWidth().background(scheme.surface).padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                .height(58.dp)
-                .shadow(3.dp, shape)
+                .height(56.dp)
+                .shadow(2.dp, shape)
                 .clip(shape)
                 .background(scheme.surface)
-                .border(1.dp, scheme.outline.copy(alpha = .55f), shape)
-                .padding(horizontal = 5.dp, vertical = 3.dp)
+                .border(1.dp, scheme.outline.copy(alpha = .45f), shape)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            val destinations = listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings")
-            destinations.forEach { (route, label) ->
+            listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings").forEach { (route, label) ->
                 val icon = when (route) {
                     "home" -> Icons.Outlined.ReceiptLong
                     "friends" -> Icons.Outlined.People
@@ -306,13 +305,13 @@ internal fun BottomBar(
                 }
                 if (route == "add") {
                     Box(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(18.dp))
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
                             .clickable(role = Role.Button, onClick = onAdd)
                             .semantics { contentDescription = "Add a due" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
-                            Modifier.size(36.dp).background(scheme.primary, RoundedCornerShape(13.dp)),
+                            Modifier.size(36.dp).background(scheme.primary, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(icon, null, tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
@@ -322,17 +321,16 @@ internal fun BottomBar(
                     val selected = screen == route
                     val color = if (selected) scheme.primary else scheme.onSurfaceVariant
                     Column(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) scheme.primaryContainer.copy(alpha = .65f) else Color.Transparent)
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
                             .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(route) }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.height(2.dp))
+                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.height(3.dp))
                         Text(
-                            label, color = color, fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            label, color = color, fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                         )
                     }
