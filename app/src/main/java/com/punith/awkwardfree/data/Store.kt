@@ -107,7 +107,14 @@ internal class Store(context: Context, userId: String? = null) {
         if (recurrenceThrough.isNotEmpty()) require(!LocalDate.parse(recurrenceThrough).isBefore(LocalDate.parse(date))) { "Invalid recurring cursor." }
         val splitGroupId = o.optString("splitGroupId", "")
         require(splitGroupId.length <= 200) { "Invalid split group." }
-        Due(id, name, amount.toPlainString(), reason, date, phone, o.optBoolean("settled"), o.optLong("lastNudged"), paid.toPlainString(), o.optBoolean("owedByMe", false), history, o.optBoolean("repeatMonthly", false), recurrenceThrough, splitGroupId)
+        Due(
+            id = id, name = name, amount = amount.toPlainString(), reason = reason,
+            date = date, phone = phone, settled = o.optBoolean("settled"),
+            lastNudged = o.optLong("lastNudged"), paidAmount = paid.toPlainString(),
+            owedByMe = o.optBoolean("owedByMe", false), nudgeHistory = history,
+            repeatMonthly = o.optBoolean("repeatMonthly", false),
+            recurrenceThrough = recurrenceThrough, splitGroupId = splitGroupId
+        )
     } }
 }
 
