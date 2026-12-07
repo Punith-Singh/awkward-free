@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,17 +41,23 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
 
 @Composable internal fun SplitDueScreen(existingDues: List<Due>, back: () -> Unit, save: (List<Due>) -> Unit) {
     val context = LocalContext.current
-    val people = remember { mutableStateListOf(SplitPerson(), SplitPerson()) }
-    var amount by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("Equal") }
-    var includeMe by remember { mutableStateOf(false) }
-    var myShare by remember { mutableStateOf("") }
-    var paidByMe by remember { mutableStateOf(true) }
-    var payerIndex by remember { mutableIntStateOf(0) }
-    var contactIndex by remember { mutableIntStateOf(-1) }
-    var reason by remember { mutableStateOf("") }
-    var dueDate by remember { mutableStateOf(LocalDate.now()) }
-    var error by remember { mutableStateOf("") }
+    val people = rememberSaveable(saver = listSaver<SnapshotStateList<SplitPerson>, String>(
+        save = { list -> list.flatMap { listOf(it.name, it.phone, it.share) } },
+        restore = { values -> mutableStateListOf<SplitPerson>().apply {
+            addAll(values.chunked(3).map { SplitPerson(it[0], it[1], it[2]) })
+        } }
+    )) { mutableStateListOf(SplitPerson(), SplitPerson()) }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf("Equal") }
+    var includeMe by rememberSaveable { mutableStateOf(false) }
+    var myShare by rememberSaveable { mutableStateOf("") }
+    var paidByMe by rememberSaveable { mutableStateOf(true) }
+    var payerIndex by rememberSaveable { mutableIntStateOf(0) }
+    var contactIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    var dueDateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val dueDate = LocalDate.parse(dueDateText)
+    var error by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<List<Due>?>(null) }
     val contactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
@@ -88,7 +97,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
         }
         if (includeMe && mode != "Equal") OutlinedTextField(value = myShare, onValueChange = { myShare = it; error = "" }, label = { Text(if (mode == "Percent") "My share (%)" else "My share (₹)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
         people.forEachIndexed { index, person ->
-            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("FRIEND ${index + 1}", color = Violet, style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(value = person.name, onValueChange = { people[index] = person.copy(name = it); error = "" }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = person.phone, onValueChange = { people[index] = person.copy(phone = it); error = "" }, label = { Text("WhatsApp number (optional)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -112,7 +121,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
         if (people.size < 50) OutlinedButton(onClick = { people.add(SplitPerson()) }) { Text("Add another friend") }
         OutlinedTextField(value = reason, onValueChange = { reason = it; error = "" }, label = { Text("What was it for?") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedButton(onClick = {
-            DatePickerDialog(context, { _, year, month, day -> dueDate = LocalDate.of(year, month + 1, day) }, dueDate.year, dueDate.monthValue - 1, dueDate.dayOfMonth).show()
+            DatePickerDialog(context, { _, year, month, day -> dueDateText = LocalDate.of(year, month + 1, day).toString() }, dueDate.year, dueDate.monthValue - 1, dueDate.dayOfMonth).show()
         }, modifier = Modifier.fillMaxWidth()) { Text("Due ${dateLabel(dueDate.toString())}") }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         PrimaryButton("Review shares", {

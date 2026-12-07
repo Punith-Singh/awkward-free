@@ -111,7 +111,7 @@ private val AvatarTints = listOf(
                 d.settled -> StatusChip("Settled", SuccessSoft, Success)
                 isOverdue -> StatusChip("Overdue · ${dateLabel(d.date)}", DangerSoft, Danger)
                 dueSoon -> StatusChip("Due soon · ${dateLabel(d.date)}", WarnSoft, Warn)
-                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, VioletDark)
+                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         if (!d.settled && !d.owedByMe) Button(
@@ -133,7 +133,7 @@ private val AvatarTints = listOf(
     val ring by animateColorAsState(if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, label = "input focus")
     val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().background(Color.White, shape)
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, shape)
             .border(if (focused) 1.5.dp else 1.dp, ring, shape)
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)

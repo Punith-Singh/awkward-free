@@ -3,11 +3,12 @@ package com.punith.awkwardfree
 import android.os.Bundle
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,49 +48,52 @@ class MainActivity : ComponentActivity() {
         handleShortcut(intent)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleShortcut(intent)
-        window.statusBarColor = android.graphics.Color.rgb(245, 244, 251)
-        window.navigationBarColor = android.graphics.Color.WHITE
-        @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent {
             val prefs = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
             var mode by remember { mutableStateOf(prefs.getString("theme", "System") ?: "System") }
             val dark = when (mode) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
             val scheme = premiumScheme(dark)
-            SideEffect {
-                window.statusBarColor = scheme.background.toArgb()
-                window.navigationBarColor = scheme.background.toArgb()
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = if (dark) 0 else android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            DisposableEffect(dark) {
+                val transparent = android.graphics.Color.TRANSPARENT
+                val style = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
             }
             MaterialTheme(colorScheme = scheme, typography = appTypography(), shapes = appShapes()) {
+            Box(Modifier.fillMaxSize().background(scheme.background).safeDrawingPadding()) {
             val previousOwners = remember { previousLocalOwners(this@MainActivity) }
             var sourceSelected by remember { mutableStateOf(localDataSelected(this@MainActivity) || previousOwners.isEmpty()) }
             var uid by remember { mutableStateOf(localDataOwner(this@MainActivity)) }
+            var chooserError by remember { mutableStateOf(false) }
             if (!sourceSelected) {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Keep your existing data", style = MaterialTheme.typography.headlineMedium)
                         Text("Sign-in is no longer needed. Choose which records stored on this device to continue using. Other records are not deleted or combined.")
+                        if (chooserError) Text("Could not save your selection. Try again.", color = scheme.error)
                         (listOf<String?>(null) + previousOwners).forEachIndexed { index, owner ->
                             val old = remember(owner) { Store(this@MainActivity, owner) }
+                            val recordCount = remember(old) { old.read().size }
                             val label = if (owner == null) "Device / guest data" else old.displayName.ifBlank { "Previous local data $index" }
                             OutlinedButton(onClick = {
-                                chooseLocalData(this@MainActivity, owner)
+                                if (chooseLocalData(this@MainActivity, owner)) {
+                                chooserError = false
                                 uid = owner
                                 sourceSelected = true
                                 scheduleReminders(this@MainActivity, old.remindersEnabled, replace = true)
                                 updateBalanceWidgets(this@MainActivity)
+                                } else chooserError = true
                             }, modifier = Modifier.fillMaxWidth()) {
-                                Text("$label · ${old.read().size} records")
+                                Text("$label · $recordCount records")
                             }
                         }
                     }
                 }
             } else {
-            val store = remember(uid) { Store(this, uid) }
+            val store = remember(uid) { Store(this@MainActivity, uid) }
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
@@ -99,6 +103,7 @@ class MainActivity : ComponentActivity() {
                     onboardingPrefs.edit().putBoolean("complete", true).apply()
                     onboardingComplete = true
                 }
+            }
             }
             }
         } }

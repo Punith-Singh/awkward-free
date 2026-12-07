@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,17 +53,17 @@ import com.punith.awkwardfree.ui.theme.*
         if (current != saved) store.write(current)
         mutableStateOf(current)
     }
-    var upi by remember { mutableStateOf(store.upi) }
-    var name by remember { mutableStateOf(store.displayName) }
-    var screen by remember { mutableStateOf("home") }
-    var detailOrigin by remember { mutableStateOf("home") }
-    var addOrigin by remember { mutableStateOf("home") }
-    var friendReferenceId by remember { mutableStateOf<String?>(null) }
-    var selectedId by remember { mutableStateOf<String?>(null) }
-    var splitGroupId by remember { mutableStateOf<String?>(null) }
-    var editing by remember { mutableStateOf(false) }
+    var upi by rememberSaveable { mutableStateOf(store.upi) }
+    var name by rememberSaveable { mutableStateOf(store.displayName) }
+    var screen by rememberSaveable { mutableStateOf("home") }
+    var detailOrigin by rememberSaveable { mutableStateOf("home") }
+    var addOrigin by rememberSaveable { mutableStateOf("home") }
+    var friendReferenceId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var splitGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     var duplicateOf by remember { mutableStateOf<Due?>(null) }
-    var returnToNudge by remember { mutableStateOf(false) }
+    var returnToNudge by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -80,9 +81,9 @@ import com.punith.awkwardfree.ui.theme.*
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var reminderEnabled by remember { mutableStateOf(store.remindersEnabled) }
-    var quietHoursEnabled by remember { mutableStateOf(store.quietHoursEnabled) }
-    var backupStatus by remember { mutableStateOf("") }
+    var reminderEnabled by rememberSaveable { mutableStateOf(store.remindersEnabled) }
+    var quietHoursEnabled by rememberSaveable { mutableStateOf(store.quietHoursEnabled) }
+    var backupStatus by rememberSaveable { mutableStateOf("") }
     var pendingBackup by remember { mutableStateOf<Backup?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         reminderEnabled = granted; store.remindersEnabled = granted; scheduleReminders(context, granted)

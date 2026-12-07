@@ -33,15 +33,15 @@ internal fun appTypography(): Typography {
 }
 internal fun appShapes() = Shapes(extraSmall = RoundedCornerShape(14.dp), small = RoundedCornerShape(16.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp))
 
-internal val Background = Color(0xFFF7F6FA)
-internal val Ink = Color(0xFF201C32)
-internal val Muted = Color(0xFF625D73)
+internal val BackgroundLight = Color(0xFFF7F6FA)
+internal val InkLight = Color(0xFF201C32)
+internal val MutedLight = Color(0xFF625D73)
 internal val Violet = Color(0xFF674FE8)
 internal val Deep = Color(0xFF241D50)
 internal val VioletDark = Color(0xFF4A34C4)
-internal val Lavender = Color(0xFFE9E4FF)
+internal val LavenderLight = Color(0xFFE9E4FF)
 internal val Lime = Color(0xFFD9F99D)
-internal val Line = Color(0xFFE4E0EC)
+internal val LineLight = Color(0xFFE4E0EC)
 internal val Peach = Color(0xFFFFE5D9)
 
 internal val Success = Color(0xFF116A47)
@@ -51,7 +51,7 @@ internal val DangerSoft = Color(0xFFFDE7E8)
 internal val Warn = Color(0xFF865300)
 internal val WarnSoft = Color(0xFFFFF0D2)
 internal val HeroEnd = Color(0xFF3D2FA3)
-internal val CardBorder = Color(0xFFE4E0EC)
+internal val CardBorder = LineLight
 
 internal fun premiumScheme(dark: Boolean): ColorScheme = if (dark) darkColorScheme(
     primary = Color(0xFFB8AAFF), onPrimary = Color(0xFF201548),
@@ -63,9 +63,15 @@ internal fun premiumScheme(dark: Boolean): ColorScheme = if (dark) darkColorSche
     surfaceVariant = Color(0xFF272235), outline = Color(0xFF393248),
     error = Color(0xFFFF9AA7), errorContainer = Color(0xFF49232D), onErrorContainer = Color(0xFFFFD9DE)
 ) else lightColorScheme(
-    primary = Violet, onPrimary = Color.White, primaryContainer = Lavender, onPrimaryContainer = Ink,
-    secondary = Violet, secondaryContainer = Lavender, onSecondaryContainer = Ink,
-    surface = Color.White, background = Background, onSurface = Ink, onBackground = Ink,
-    onSurfaceVariant = Muted, surfaceVariant = Color(0xFFEFEDF5), outline = Line,
+    primary = Violet, onPrimary = Color.White, primaryContainer = LavenderLight, onPrimaryContainer = InkLight,
+    secondary = Violet, secondaryContainer = LavenderLight, onSecondaryContainer = InkLight,
+    surface = Color.White, background = BackgroundLight, onSurface = InkLight, onBackground = InkLight,
+    onSurfaceVariant = MutedLight, surfaceVariant = Color(0xFFEFEDF5), outline = LineLight,
     error = Danger, errorContainer = DangerSoft, onErrorContainer = Danger
 )
+
+internal val Background: Color @Composable get() = MaterialTheme.colorScheme.background
+internal val Ink: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+internal val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+internal val Lavender: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
+internal val Line: Color @Composable get() = MaterialTheme.colorScheme.outline

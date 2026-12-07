@@ -19,6 +19,7 @@ import androidx.work.WorkerParameters
 import com.punith.awkwardfree.MainActivity
 import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
+import com.punith.awkwardfree.data.reminderHourFor
 import com.punith.awkwardfree.model.materializeMonthly
 import com.punith.awkwardfree.util.money
 import com.punith.awkwardfree.data.localDataOwner
@@ -81,7 +82,7 @@ internal fun scheduleReminders(context: Context, enabled: Boolean, replace: Bool
     val work = WorkManager.getInstance(context)
     if (!enabled) { work.cancelUniqueWork("due_reminders"); return }
     val uid = localDataOwner(context)
-    val now = ZonedDateTime.now(); var next = now.withHour(Store(context, uid).reminderHour).withMinute(0).withSecond(0).withNano(0)
+    val now = ZonedDateTime.now(); var next = now.withHour(reminderHourFor(context, uid)).withMinute(0).withSecond(0).withNano(0)
     if (!next.isAfter(now)) next = next.plusDays(1)
     val delay = Duration.between(now, next).toMillis().coerceAtLeast(0)
     val request = PeriodicWorkRequestBuilder<DueReminderWorker>(24, TimeUnit.HOURS).setInitialDelay(delay, TimeUnit.MILLISECONDS).build()

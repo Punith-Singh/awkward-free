@@ -150,7 +150,7 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
     }
     val progress = motion.value
     val value = detail.value
-    BoxWithConstraints(modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF241D50), Color(0xFF403275)))), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF241D50), Color(0xFF403275)))), contentAlignment = Alignment.Center) {
         Box(Modifier.align(Alignment.TopEnd).offset(x = 44.dp, y = (-46).dp).size(178.dp).border(1.dp, Color.White.copy(alpha = .12f), CircleShape))
         Box(Modifier.align(Alignment.BottomStart).offset(x = (-56).dp, y = 56.dp).size(180.dp).border(1.dp, Color.White.copy(alpha = .10f), CircleShape))
         val description = when(page) {

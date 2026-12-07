@@ -10,8 +10,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Only explicit app data is mirrored. Firebase and other authentication
- * preferences are never copied into the backup directory.
+ * Only explicit app data is mirrored. Unrelated device preferences
+ * are never copied into the backup directory.
  */
 internal class AutoBackupMirror(private val context: Context) {
     private val directory = File(context.filesDir, "auto_backup")

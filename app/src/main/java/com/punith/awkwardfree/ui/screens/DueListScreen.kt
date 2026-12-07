@@ -90,16 +90,16 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                 }
             }
         }
-        item { Pill("${visible.size} ${if (settled) "SETTLED" else "OPEN"}", Lavender, Violet) }
+        item { Pill("${visible.size} ${if (settled) "SETTLED" else "OPEN"}", Lavender, MaterialTheme.colorScheme.onPrimaryContainer) }
         if (visible.isEmpty()) {
             item { EmptyCard(if (dues.isEmpty()) "No tabs yet" else "No matching tabs", if (dues.isEmpty()) "Your tabs will appear here." else "Try a different search or filter.") }
         } else if (grouped) {
             item { Text("Tabs are grouped when name, phone number and direction match. Tabs without a phone number stay separate.", color = Muted, style = MaterialTheme.typography.bodySmall) }
             items(groups, key = { group -> group.first().id }) { group ->
-                Column(Modifier.fillMaxWidth().background(Color(0xFFEEEAFD), RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (settled) (due.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO) else due.remaining() }
                     Text(group.first().name + if (group.first().owedByMe) " · I owe" else " · Owed to me", color = Ink, fontWeight = FontWeight.Bold)
-                    Text("${group.size} ${if (group.size == 1) "tab" else "tabs"} · ${money(total.toPlainString())}", color = Violet)
+                    Text("${group.size} ${if (group.size == 1) "tab" else "tabs"} · ${money(total.toPlainString())}", color = MaterialTheme.colorScheme.primary)
                     if (!settled) friendBalance(group.first(), dues)?.let { balance ->
                         Text("All open tabs: owed to you ${money(balance.owedToMe.toPlainString())} · you owe ${money(balance.iOwe.toPlainString())}", color = Ink, style = MaterialTheme.typography.bodySmall)
                         val netLabel = when (balance.net.signum()) {
@@ -107,7 +107,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                             -1 -> "Net you owe: ${money(balance.net.abs().toPlainString())}"
                             else -> "Net: all square"
                         }
-                        Text(netLabel, color = Violet, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        Text(netLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                         if (balance.owedToMe.signum() > 0 && balance.iOwe.signum() > 0) {
                             OutlinedButton(onClick = { offsetReference = group.first() }) { Text("Offset opposing tabs") }
                         }
