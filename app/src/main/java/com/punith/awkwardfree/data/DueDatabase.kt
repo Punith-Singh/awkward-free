@@ -88,7 +88,7 @@ internal interface DueDao {
     }
 }
 
-@Database(entities = [DueRow::class, ImportedOwner::class], version = 1, exportSchema = false)
+@Database(entities = [DueRow::class, ImportedOwner::class], version = 1, exportSchema = true)
 internal abstract class DueDatabase : RoomDatabase() {
     abstract fun dues(): DueDao
 
