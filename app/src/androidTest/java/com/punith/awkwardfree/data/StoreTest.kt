@@ -119,4 +119,46 @@ class StoreTest {
         try { store.parseBackup("""{"version":999,"dues":[],"upi":"","displayName":""}"""); fail("Invalid version should fail") } catch (_: IllegalArgumentException) { }
         assertEquals(due.id, store.read().single().id)
     }
+    @Test fun corruptRecordDoesNotHideReadableRecords() {
+        val raw = """[{"id":"a","name":"A","amount":"10.00","reason":"Lunch","date":"2026-12-07"},{"id":"bad"},{"id":"b","name":"B","amount":"20.00","reason":"Dinner","date":"2026-12-08"}]"""
+        context.getSharedPreferences("awkward_free", 0).edit().putString("dues", raw).commit()
+        assertEquals(listOf("a", "b"), store.read().map { it.id })
+        assertTrue(store.hasUnreadableRecords())
+        assertEquals(raw, store.unreadableRaw())
+        store.write(store.read())
+        assertEquals(raw, store.unreadableRaw())
+    }
+
+    @Test fun malformedJsonIsPreservedForRecovery() {
+        val raw = "[broken"
+        context.getSharedPreferences("awkward_free", 0).edit().putString("dues", raw).commit()
+        assertTrue(store.read().isEmpty())
+        assertTrue(store.hasUnreadableRecords())
+        assertEquals(raw, store.unreadableRaw())
+    }
+
+    @Test fun legacyOwnerSelectionPreservesSeparateRecords() {
+        val owner = "migration-regression-test"
+        val selection = context.getSharedPreferences("local_data_selection", 0)
+        val originalSelected = localDataSelected(context)
+        val originalOwner = localDataOwner(context)
+        val guest = Due(name = "Guest", amount = "10.00", reason = "Lunch", date = "2026-12-07")
+        val legacy = Due(name = "Legacy", amount = "20.00", reason = "Dinner", date = "2026-12-08")
+        try {
+            store.write(listOf(guest))
+            val oldStore = Store(context, owner)
+            oldStore.write(listOf(legacy))
+            assertTrue(previousLocalOwners(context).contains(owner))
+            assertTrue(chooseLocalData(context, owner))
+            assertEquals(owner, localDataOwner(context))
+            assertEquals(legacy.id, Store(context, localDataOwner(context)).read().single().id)
+            assertTrue(chooseLocalData(context, null))
+            assertNull(localDataOwner(context))
+            assertEquals(guest.id, Store(context).read().single().id)
+            assertEquals(legacy.id, oldStore.read().single().id)
+        } finally {
+            if (originalSelected) chooseLocalData(context, originalOwner) else selection.edit().clear().commit()
+            context.getSharedPreferences("awkward_free_user_$owner", 0).edit().clear().commit()
+        }
+    }
 }

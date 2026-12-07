@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.Color
 import com.punith.awkwardfree.data.*
@@ -70,6 +71,8 @@ class MainActivity : ComponentActivity() {
             var sourceSelected by remember { mutableStateOf(localDataSelected(this@MainActivity) || previousOwners.isEmpty()) }
             var uid by remember { mutableStateOf(localDataOwner(this@MainActivity)) }
             var chooserError by remember { mutableStateOf(false) }
+            var choosing by remember { mutableStateOf(false) }
+            val chooserScope = rememberCoroutineScope()
             if (!sourceSelected) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,19 +80,42 @@ class MainActivity : ComponentActivity() {
                         Text("Sign-in is no longer needed. Choose which records stored on this device to continue using. Other records are not deleted or combined.")
                         if (chooserError) Text("Could not save your selection. Try again.", color = scheme.error)
                         (listOf<String?>(null) + previousOwners).forEachIndexed { index, owner ->
-                            val old = remember(owner) { Store(this@MainActivity, owner) }
-                            val recordCount = remember(old) { old.read().size }
-                            val label = if (owner == null) "Device / guest data" else old.displayName.ifBlank { "Previous local data $index" }
+                            var summary by remember(owner) { mutableStateOf<Pair<String, Int>?>(null) }
+                            var sourceError by remember(owner) { mutableStateOf(false) }
+                            LaunchedEffect(owner) {
+                                try {
+                                    summary = withContext(Dispatchers.IO) {
+                                        val old = Store(applicationContext, owner)
+                                        old.displayName to old.read().size
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) { sourceError = true }
+                            }
+                            val label = if (owner == null) "Device / guest data" else summary?.first.orEmpty().ifBlank { "Previous local data $index" }
                             OutlinedButton(onClick = {
-                                if (chooseLocalData(this@MainActivity, owner)) {
-                                chooserError = false
-                                uid = owner
-                                sourceSelected = true
-                                scheduleReminders(this@MainActivity, old.remindersEnabled, replace = true)
-                                updateBalanceWidgets(this@MainActivity)
-                                } else chooserError = true
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text("$label · $recordCount records")
+                                choosing = true
+                                chooserScope.launch {
+                                    try {
+                                        val saved = withContext(Dispatchers.IO) {
+                                            if (!chooseLocalData(applicationContext, owner)) false
+                                            else {
+                                                val old = Store(applicationContext, owner)
+                                                scheduleReminders(applicationContext, old.remindersEnabled, replace = true)
+                                                updateBalanceWidgets(applicationContext)
+                                                true
+                                            }
+                                        }
+                                        if (saved) {
+                                            chooserError = false
+                                            uid = owner
+                                            sourceSelected = true
+                                        } else chooserError = true
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                    catch (_: Exception) { chooserError = true }
+                                    finally { choosing = false }
+                                }
+                            }, enabled = summary != null && !choosing, modifier = Modifier.fillMaxWidth()) {
+                                Text("$label · " + (summary?.second?.let { "$it records" } ?: if (sourceError) "Unable to read" else "Loading…"))
                             }
                         }
                     }

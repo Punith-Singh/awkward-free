@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.navigation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.punith.awkwardfree.data.Backup
@@ -20,6 +23,20 @@ internal class DuesViewModel(private val repository: DueRepository) : ViewModel(
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    var screen by mutableStateOf("home")
+    var detailOrigin by mutableStateOf("home")
+    var addOrigin by mutableStateOf("home")
+    var friendReferenceId by mutableStateOf<String?>(null)
+    var selectedId by mutableStateOf<String?>(null)
+    var splitGroupId by mutableStateOf<String?>(null)
+    var editing by mutableStateOf(false)
+    var duplicateOf by mutableStateOf<Due?>(null)
+    var returnToNudge by mutableStateOf(false)
+    var pendingBackup by mutableStateOf<Backup?>(null)
+    var backupStatus by mutableStateOf("")
+    fun enqueueIO(action: suspend () -> Unit) {
+        commands.trySend { action() }
+    }
     private var revision = 0L
 
     init {
