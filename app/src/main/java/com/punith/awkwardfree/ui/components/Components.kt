@@ -111,7 +111,7 @@ private val AvatarTints = listOf(
                 d.settled -> StatusChip("Settled", SuccessSoft, Success)
                 isOverdue -> StatusChip("Overdue · ${dateLabel(d.date)}", DangerSoft, Danger)
                 dueSoon -> StatusChip("Due soon · ${dateLabel(d.date)}", WarnSoft, Warn)
-                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, VioletDark)
+                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         if (!d.settled && !d.owedByMe) Button(
