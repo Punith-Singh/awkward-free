@@ -110,7 +110,10 @@ class StoreTest {
         val due = Due(name = "Ananya", amount = "50.00", reason = "Lunch", date = "2026-11-24")
         store.write(listOf(due))
         context.getSharedPreferences("awkward_free", 0).edit().putString("dues", "broken").commit()
-        assertFalse(Store(context).automaticSnapshotHealthy)
+        val repaired = Store(context)
+        assertTrue(repaired.automaticSnapshotHealthy)
+        assertEquals("broken", repaired.unreadableRaw())
+        assertEquals(due.id, repaired.read().single().id)
         context.getSharedPreferences("awkward_free", 0).edit().clear().commit()
         assertEquals(due.id, Store(context).read().single().id)
     }
@@ -185,5 +188,22 @@ class StoreTest {
             fail("Duplicate IDs should fail")
         } catch (_: Exception) { }
         assertEquals(listOf(due.id), store.read().map { it.id })
+    }
+    @Test fun startupRepairsStaleButValidLegacyMirrorFromRoom() {
+        val due = Due(name = "Friend", amount = "12.34", reason = "Lunch", date = "2026-12-07")
+        store.write(listOf(due))
+        val prefs = context.getSharedPreferences("awkward_free", 0)
+        // Simulate a crash after the Room transaction, before updating the legacy copy.
+        prefs.edit().putString("dues", "[]").commit()
+
+        val reopened = Store(context)
+        assertTrue(reopened.automaticSnapshotHealthy)
+        assertEquals(due.id, reopened.read().single().id)
+        assertEquals(due.id, reopened.parseBackup(reopened.exportBackup()).dues.single().id)
+
+        // A device restore may have only the encrypted JSON snapshot, not Room.
+        DueDatabase.get(context).clearAllTables()
+        prefs.edit().clear().commit()
+        assertEquals(due.id, Store(context).read().single().id)
     }
 }
