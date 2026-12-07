@@ -1,7 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
-import android.app.DatePickerDialog
 import android.app.Activity
+import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
@@ -9,39 +9,61 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.*
-import com.punith.awkwardfree.ui.components.*
-import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.*
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-@Composable internal fun AddScreen(existing: Due?, back: () -> Unit, duplicating: Boolean = false, split: () -> Unit = {}, save: (Due) -> Unit) {
-    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }; var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.amount ?: "") }; var reason by rememberSaveable(existing?.id) { mutableStateOf(existing?.reason ?: "") }; var date by rememberSaveable(existing?.id) { mutableStateOf(existing?.date ?: LocalDate.now().toString()) }; var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone ?: "") }; var error by rememberSaveable { mutableStateOf("") }
+@Composable
+internal fun AddScreen(
+    existing: Due?,
+    back: () -> Unit,
+    duplicating: Boolean = false,
+    split: () -> Unit = {},
+    save: (Due) -> Unit,
+) {
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.amount.orEmpty()) }
+    var reason by rememberSaveable(existing?.id) { mutableStateOf(existing?.reason.orEmpty()) }
+    var date by rememberSaveable(existing?.id) {
+        mutableStateOf(existing?.date ?: LocalDate.now().toString())
+    }
+    var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone.orEmpty()) }
     var owedByMe by rememberSaveable(existing?.id) { mutableStateOf(existing?.owedByMe ?: false) }
     var repeatMonthly by rememberSaveable(existing?.id) { mutableStateOf(existing?.repeatMonthly ?: false) }
-    val context = LocalContext.current
+    var showMore by rememberSaveable(existing?.id) { mutableStateOf(false) }
+    var submitted by rememberSaveable(existing?.id) { mutableStateOf(false) }
     var voiceMessage by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+
     fun fillFromSpeech(transcript: String) {
         val details = parseVoiceDue(transcript)
         details.name?.let { name = it }
@@ -91,70 +113,319 @@ import java.time.LocalDate
             voiceMessage = "Voice entry cancelled. You can still enter the details below."
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 112.dp)), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BackHeader(if (duplicating) "Duplicate tab" else if (existing == null) "New tab" else "Edit tab", back)
-        Heading("KEEP IT SIMPLE", if (duplicating) "Make another tab." else if (existing == null) "Add a tab." else "Edit your tab.", "Just the details you need to remember.")
-        if (existing == null && !duplicating) OutlinedButton(onClick = split, modifier = Modifier.fillMaxWidth()) { Text("Split with friends") }
-        if (existing == null) {
-            VoiceCaptureButton(onText = ::fillFromSpeech, fallback = {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Rahul borrowed 500 rupees for lunch")
-                }
-                try { voiceLauncher.launch(intent) } catch (_: ActivityNotFoundException) {
-                    voiceMessage = "Speech recognition isn't available on this device. Enter the details below instead."
-                }
-            })
-            Text("Try: Rahul borrowed 500 rupees for lunch", color = Muted, fontSize = 12.sp)
-            Text("Voice recognition may use your device's speech service and send audio for processing.", color = Muted, fontSize = 12.sp)
-            if (voiceMessage.isNotBlank()) Text(voiceMessage, color = Ink, fontSize = 13.sp)
-        }
-        Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("HOW MUCH?", color = Color(0xFFD2C9FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("₹ ", color = Color(0xFFB8A9FF), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                BasicTextField(value = amount, onValueChange = { amount = it }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = TextStyle(fontFamily = Jakarta, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = Color.White), decorationBox = { inner ->
-                    Box {
-                        if (amount.isEmpty()) {
-                            Text("0", color = Color(0xFFB8A9FF), fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                        inner()
-                    }
-                })
-            }
-            Text("Every rupee deserves its way home.", color = Color(0xFFDCD5FF), fontSize = 12.sp)
-        }
-        Text("DIRECTION", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !owedByMe, onClick = { owedByMe = false }, label = { Text("Owed to me") })
-            FilterChip(selected = owedByMe, onClick = { owedByMe = true }, label = { Text("I owe") })
-        }
-        Input(name, { name = it }, if (owedByMe) "Who do you owe?" else "Who owes you?", "Ananya")
-        OutlinedButton(onClick = {
-            try {
-                contactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-            } catch (_: ActivityNotFoundException) {
-                contactMessage = "Contact picker is unavailable. Enter the details manually."
-            }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Choose from contacts") }
-        if (contactMessage.isNotBlank()) Text(contactMessage, color = Muted, fontSize = 12.sp)
-        Input(reason, { reason = it }, "What was it for?", "Dinner at Toit")
-        val parsed = try { LocalDate.parse(date) } catch (_: Exception) { LocalDate.now() }
-        OutlinedButton(onClick = { DatePickerDialog(context, { _, year, month, day -> date = LocalDate.of(year, month + 1, day).toString() }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth).show() }, modifier = Modifier.fillMaxWidth().height(62.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface), border = null) { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Due  ${dateLabel(date)}", color = Ink); Text("Calendar", color = Violet) } }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Repeat monthly", fontWeight = FontWeight.Bold, color = Ink)
-                Text("Creates a new tab each month. Missed months appear when the app opens.", color = Muted, fontSize = 12.sp)
-            }
-            Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
-        }
-        Input(phone, { phone = it }, "WhatsApp number (optional)", "98765 43210", KeyboardType.Phone)
-        Text("Indian mobile numbers default to +91. Include the country code for other numbers.", color = Muted, fontSize = 12.sp)
-        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-        PrimaryButton(if (existing == null || duplicating) "Save this tab" else "Save changes", {
-            val n = amount.toBigDecimalOrNull()
-            error = when { name.isBlank() || reason.isBlank() -> "Add a name and reason."; name.trim().length > 500 || reason.trim().length > 1000 -> "Keep the name under 500 characters and the reason under 1000 characters."; n == null || n <= BigDecimal.ZERO || n.scale() > 2 || n > BigDecimal("10000000") -> "Enter a valid amount greater than zero with up to 2 decimal places."; existing != null && n != null && n < (existing.paidAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO) -> "The total cannot be less than payments already recorded."; existing != null && n != null && n.compareTo(existing.paidAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO) == 0 && !existing.settled -> "The total must be greater than payments already recorded."; phone.isNotBlank() && normalizePhone(phone) == null -> "Enter a valid phone number with country code (Indian mobiles default to +91)."; else -> "" }
-            if (error.isEmpty()) save((existing ?: Due(name = "", amount = "", reason = "", date = date)).copy(name = name.trim(), amount = n!!.setScale(2).toPlainString(), reason = reason.trim(), date = date, phone = normalizePhone(phone) ?: "", owedByMe = owedByMe, repeatMonthly = repeatMonthly, recurrenceThrough = recurrenceCursorForSave(existing, LocalDate.parse(date), repeatMonthly, LocalDate.now())))
-        })
+
+    val amountValue = amount.toBigDecimalOrNull()
+    val amountProblem = validateTabAmount(amountValue, existing)
+    val nameProblem = when {
+        name.isBlank() -> "Enter a name."
+        name.trim().length > 500 -> "Use 500 characters or fewer."
+        else -> null
     }
+    val reasonProblem = when {
+        reason.isBlank() -> "Enter what the payment is for."
+        reason.trim().length > 1000 -> "Use 1,000 characters or fewer."
+        else -> null
+    }
+    val phoneProblem = if (phone.isNotBlank() && normalizePhone(phone) == null) {
+        "Enter a valid number with country code."
+    } else {
+        null
+    }
+    val selectedDate = runCatching { LocalDate.parse(date) }.getOrNull()
+    val dateProblem = if (selectedDate == null) "Choose a valid due date." else null
+    val valid = listOf(amountProblem, nameProblem, reasonProblem, phoneProblem, dateProblem).all { it == null }
+    val isNew = existing == null && !duplicating
+    val title = when {
+        duplicating -> "Duplicate tab"
+        isNew -> "New tab"
+        else -> "Edit tab"
+    }
+
+    Column(Modifier.fillMaxSize().background(scheme.surface).imePadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Go back")
+            }
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (isNew) {
+                TextButton(onClick = split, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Split expense", fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+        HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
+
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Who owes whom?", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                DirectionSelector(owedByMe) { owedByMe = it }
+                Text(
+                    if (owedByMe) "You need to pay someone." else "Someone needs to pay you.",
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            OutlinedTextField(
+                value = amount,
+                onValueChange = { amount = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Amount") },
+                placeholder = { Text("0.00") },
+                prefix = { Text("₹", fontSize = 24.sp, fontWeight = FontWeight.Medium) },
+                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                isError = submitted && amountProblem != null,
+                supportingText = if (submitted && amountProblem != null) {
+                    { Text(amountProblem) }
+                } else {
+                    null
+                },
+            )
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(if (owedByMe) "Pay to" else "Receive from") },
+                placeholder = { Text("Friend's name") },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        try {
+                            contactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                        } catch (_: ActivityNotFoundException) {
+                            contactMessage = "Contact picker is unavailable. Enter the details manually."
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Contacts, contentDescription = "Choose from contacts")
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                isError = submitted && nameProblem != null,
+                supportingText = if (submitted && nameProblem != null) {
+                    { Text(nameProblem) }
+                } else {
+                    null
+                },
+            )
+            if (contactMessage.isNotBlank()) {
+                Text(contactMessage, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+
+            OutlinedTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("What for?") },
+                placeholder = { Text("e.g. Dinner, rent, travel") },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                isError = submitted && reasonProblem != null,
+                supportingText = if (submitted && reasonProblem != null) {
+                    { Text(reasonProblem) }
+                } else {
+                    null
+                },
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Due date", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                val today = LocalDate.now()
+                val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+                OutlinedButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        val initial = selectedDate ?: today
+                        DatePickerDialog(
+                            context,
+                            { _, year, month, day -> date = LocalDate.of(year, month + 1, day).toString() },
+                            initial.year, initial.monthValue - 1, initial.dayOfMonth,
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        when (selectedDate) {
+                            today -> "Today · $displayDate"
+                            today.plusDays(1) -> "Tomorrow · $displayDate"
+                            null -> "Choose a date"
+                            else -> displayDate.orEmpty()
+                        },
+                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                if (submitted && dateProblem != null) {
+                    Text(dateProblem, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { showMore = !showMore }
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("More options", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    val summary = buildList {
+                        if (phone.isNotBlank()) add("WhatsApp number added")
+                        if (repeatMonthly) add("Repeats monthly")
+                    }
+                    Text(
+                        summary.ifEmpty { listOf("WhatsApp, recurring payments" + if (isNew) ", voice" else "") }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    if (showMore) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null, tint = scheme.onSurfaceVariant,
+                )
+            }
+            if (showMore) {
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("WhatsApp number (optional)") },
+                    placeholder = { Text("+91 98765 43210") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    isError = submitted && phoneProblem != null,
+                    supportingText = {
+                        Text(if (submitted && phoneProblem != null) phoneProblem else "Indian mobile numbers default to +91.")
+                    },
+                )
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Repeat monthly", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text("Create a new tab each month.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                    Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
+                }
+                if (isNew) {
+                    Text(
+                        "Voice recognition may send audio to your device's speech service.",
+                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                    )
+                    VoiceCaptureButton(onText = ::fillFromSpeech, fallback = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Rahul borrowed 500 rupees for lunch")
+                        }
+                        try {
+                            voiceLauncher.launch(intent)
+                        } catch (_: ActivityNotFoundException) {
+                            voiceMessage = "Speech recognition isn't available. Enter details manually."
+                        }
+                    })
+                }
+            }
+            if (voiceMessage.isNotBlank()) {
+                Text(voiceMessage, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
+        HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
+        Column(
+            Modifier.fillMaxWidth().background(scheme.surface).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (submitted && !valid) {
+                Text("Check the highlighted fields before saving.", color = scheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(
+                onClick = {
+                    submitted = true
+                    if (phoneProblem != null) showMore = true
+                    if (valid && amountValue != null && selectedDate != null) {
+                        focusManager.clearFocus()
+                        val source = existing ?: Due(name = "", amount = "", reason = "", date = date)
+                        save(
+                            source.copy(
+                                name = name.trim(),
+                                amount = amountValue.setScale(2).toPlainString(),
+                                reason = reason.trim(),
+                                date = date,
+                                phone = normalizePhone(phone).orEmpty(),
+                                owedByMe = owedByMe,
+                                repeatMonthly = repeatMonthly,
+                                recurrenceThrough = recurrenceCursorForSave(existing, selectedDate, repeatMonthly, LocalDate.now()),
+                            ),
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(if (isNew || duplicating) "Create tab" else "Save changes", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectionSelector(owedByMe: Boolean, onSelect: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(scheme.surfaceVariant.copy(alpha = .6f))
+            .padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(false to "They owe me", true to "I owe them").forEach { (direction, label) ->
+            val selected = owedByMe == direction
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) scheme.primary else scheme.surfaceVariant.copy(alpha = 0f))
+                    .selectable(selected = selected, role = Role.RadioButton) { onSelect(direction) }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 14.sp,
+                )
+            }
+        }
+    }
+}
+
+internal fun validateTabAmount(value: BigDecimal?, existing: Due?): String? {
+    if (value == null || value <= BigDecimal.ZERO || value.scale() > 2 || value > BigDecimal("10000000")) {
+        return "Enter an amount above zero, up to ₹1 crore, with at most 2 decimals."
+    }
+    if (existing != null) {
+        val paid = existing.paidAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO
+        if (value < paid) return "Amount cannot be less than payments already recorded."
+        if (value.compareTo(paid) == 0 && !existing.settled) {
+            return "Amount must exceed payments already recorded."
+        }
+    }
+    return null
 }
