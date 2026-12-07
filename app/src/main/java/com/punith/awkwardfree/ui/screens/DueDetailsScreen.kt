@@ -41,13 +41,13 @@ import com.punith.awkwardfree.util.*
             Text("Due ${dateLabel(d.date)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
             if (d.repeatMonthly) Text("Repeats monthly · edit this tab to stop", color = Color(0xFFDCD5FF), fontSize = 12.sp)
         }
-        Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (d.owedByMe) "MONEY YOU OWE" else "TAB ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(44.dp).background(Lavender, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Schedule, null, tint = Violet) }; Spacer(Modifier.width(12.dp)); Column { Text(if (d.owedByMe) "You owe ${d.name}" else if (d.lastNudged == 0L) "No nudges yet" else nudgeLabel(d.lastNudged), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (d.owedByMe) "Track your repayments here." else if (d.lastNudged == 0L) "A friendly reminder is a good start." else "WhatsApp was opened with your message.", color = Muted, fontSize = 12.sp) } }
         }
         if (!d.owedByMe && d.lastNudged > 0) {
             val history = if (d.nudgeHistory.isEmpty()) listOf(d.lastNudged) else d.nudgeHistory
-            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("REMINDER ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("WhatsApp opened ${history.size} ${if (history.size == 1) "time" else "times"} (up to the last 100).", color = Ink, fontSize = 13.sp)
                 history.asReversed().take(5).forEach { Text(nudgeLabel(it), color = Muted, fontSize = 12.sp) }
@@ -63,7 +63,7 @@ import com.punith.awkwardfree.util.*
             OutlinedButton(onClick = snooze, modifier = Modifier.fillMaxWidth()) { Text("Snooze follow-up for 3 days") }
         }
         if (!d.settled) OutlinedButton(onClick = { showPayment = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)) { Text("Record a payment", fontWeight = FontWeight.Bold) }
-        OutlinedButton(onClick = { if (d.settled && d.remaining().signum() == 0) confirmReset = true else { val wasOpen = !d.settled; toggle(); if (wasOpen) showCelebration = true } }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Ink), border = null) { Text(if (d.settled) "Reopen tab" else "✓   Mark as settled", fontWeight = FontWeight.Bold) }
+        OutlinedButton(onClick = { if (d.settled && d.remaining().signum() == 0) confirmReset = true else { val wasOpen = !d.settled; toggle(); if (wasOpen) showCelebration = true } }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = Ink), border = null) { Text(if (d.settled) "Reopen tab" else "✓   Mark as settled", fontWeight = FontWeight.Bold) }
         OutlinedButton(onClick = duplicate, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)) { Text("Duplicate this tab", fontWeight = FontWeight.Bold) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton(onClick = edit) { Text("Edit details") }; TextButton(onClick = { confirmDelete = true }) { Text("Delete tab", color = Muted) } }
         Text(if (d.owedByMe) "Record payments you have made and mark the tab settled when paid." else "Once you’ve confirmed the payment, mark this tab as settled.", color = Muted, fontSize = 12.sp)
