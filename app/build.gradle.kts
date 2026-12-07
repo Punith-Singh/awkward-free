@@ -1,3 +1,4 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 
@@ -28,13 +29,29 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 jacoco { toolVersion = "0.8.12" }
 
+val domainExecutionData = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec")
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        extensions.configure<JacocoTaskExtension> {
+            destinationFile = domainExecutionData.get().asFile
+        }
+    }
+}
+
 val domainClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
     include("com/punith/awkwardfree/model/**")
     exclude("**/*$*")
 }
-val debugCoverage by tasks.registering(JacocoReport::class) {
+val requireDomainCoverageInputs by tasks.registering {
     dependsOn("testDebugUnitTest")
-    executionData(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
+    doLast {
+        check(domainExecutionData.get().asFile.length() > 0) { "Missing JaCoCo execution data" }
+        check(!domainClasses.isEmpty) { "No compiled domain classes found for coverage" }
+    }
+}
+val debugCoverage by tasks.registering(JacocoReport::class) {
+    dependsOn(requireDomainCoverageInputs)
+    executionData(domainExecutionData)
     classDirectories.setFrom(domainClasses)
     sourceDirectories.setFrom(files("src/main/java"))
     reports { xml.required.set(true); html.required.set(true) }
