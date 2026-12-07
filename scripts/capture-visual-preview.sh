@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 package_name=com.punith.awkwardfree
+# This fixture resets app data; never run it against a physical phone.
+if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 && "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 ]]; then
+    echo 'Visual preview requires an Android emulator.' >&2
+    exit 1
+fi
 bash ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm clear "$package_name" >/dev/null
@@ -19,12 +24,15 @@ import xml.etree.ElementTree as ET
 def run(*args):
     return subprocess.run(args, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
 
-def select(description, output):
+def select(description, output=None):
     run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
     root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
     match = None
-    for node in root.iter("node"):
-        if description in node.attrib.get("content-desc", "").split(", "):
+    nodes = list(root.iter("node"))
+    nodes.sort(key=lambda node: node.attrib.get("clickable") != "true")
+    for node in nodes:
+        if (description == node.attrib.get("text", "") or
+                description in node.attrib.get("content-desc", "").split(", ")):
             match = re.findall(r"\d+", node.attrib["bounds"])
             break
     if not match or len(match) != 4:
@@ -32,8 +40,9 @@ def select(description, output):
     x1, y1, x2, y2 = map(int, match)
     run("adb", "shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(2)
-    with open(output, "wb") as file:
-        file.write(run("adb", "exec-out", "screencap", "-p"))
+    if output:
+        with open(output, "wb") as file:
+            file.write(run("adb", "exec-out", "screencap", "-p"))
 
 for attempt in range(15):
     try:
@@ -45,6 +54,16 @@ for attempt in range(15):
         time.sleep(2)
 
 select("Friends", "visual-preview/friends.png")
-select("Settings", "visual-preview/settings.png")
+select("Settings")
+select("Appearance", "visual-preview/appearance-picker.png")
+select("Dark", "visual-preview/settings-dark.png")
+select("Appearance")
+select("Light", "visual-preview/settings.png")
+select("Notifications", "visual-preview/notification-preferences.png")
+run("adb", "shell", "input", "keyevent", "4")
+time.sleep(2)
+select("Edit", "visual-preview/payment-profile.png")
+run("adb", "shell", "input", "keyevent", "4")
+time.sleep(2)
 select("Add a due", "visual-preview/add.png")
 PY
