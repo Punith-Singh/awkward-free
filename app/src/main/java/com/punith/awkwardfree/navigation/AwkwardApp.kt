@@ -25,6 +25,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.punith.awkwardfree.data.*
@@ -173,12 +180,24 @@ import com.punith.awkwardfree.ui.theme.*
         storageError?.let { snackbarHost.showSnackbar(it) }
     }
     BackHandler(enabled = model.screen != "home") { back() }
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+    val visibleScreen = if (model.screen == "details" || model.screen == "nudge") model.detailOrigin else model.screen
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHost) },
+        bottomBar = {
+            if (visibleScreen in listOf("home", "friends", "settings")) {
+                BottomBar(
+                    screen = visibleScreen,
+                    onSelect = { navigate(it) },
+                    onAdd = {
+                        model.addOrigin = visibleScreen
+                        navigate("add")
+                    }
+                )
+            }
+        }
+    ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            val visibleScreen = if (model.screen == "details" || model.screen == "nudge") model.detailOrigin else model.screen
-            Box(Modifier.fillMaxSize().then(
-                Modifier
-            )) {
             when (visibleScreen) {
                 "home" -> DuesDashboard(dues, { navigate("friends") }, { model.addOrigin = "home"; navigate("add") }, { d -> model.detailOrigin = "home"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "home"; model.selectedId = d.id; model.screen = "nudge" })
                 "friends" -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = "friendDetails" }, { d -> model.detailOrigin = "friends"; model.selectedId = d.id; model.screen = "nudge" }, { id -> model.splitGroupId = id; model.screen = "splitGroup" }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) })
@@ -215,13 +234,8 @@ import com.punith.awkwardfree.ui.theme.*
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "home"; model.returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "settings"; model.returnToNudge = false }
             }
-            }
-            if (visibleScreen in listOf("home", "friends", "settings")) BottomBar(visibleScreen,
-                onSelect = { navigate(it) },
-                onAdd = { model.addOrigin = if (model.screen in listOf("home", "friends", "settings")) model.screen else "home"; navigate("add") },
-                modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
     if (model.screen == "details") {
@@ -257,44 +271,69 @@ import com.punith.awkwardfree.ui.theme.*
     }
     model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = "home" } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }
 }
-@Composable internal fun BottomBar(screen: String, onSelect: (String) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+@Composable
+internal fun BottomBar(
+    screen: String,
+    onSelect: (String) -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
-    val active = when (screen) {
-        "friends" -> "friends"
-        "settings" -> "settings"
-        else -> "home"
-    }
-    Row(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-            .shadow(8.dp, shape)
-            .background(scheme.surface.copy(alpha = .94f), shape)
-            .border(1.dp, scheme.outline.copy(alpha = .65f), shape)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier.fillMaxWidth().background(scheme.surface).padding(horizontal = 16.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        val destinations = listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings")
-        destinations.forEach { (route, label) ->
-            val selected = active == route
-            val icon = when (route) {
-                "home" -> Icons.Outlined.ReceiptLong
-                "friends" -> Icons.Outlined.People
-                "settings" -> Icons.Outlined.Settings
-                else -> Icons.Outlined.Add
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                .height(56.dp)
+                .shadow(2.dp, shape)
+                .clip(shape)
+                .background(scheme.surface)
+                .border(1.dp, scheme.outline.copy(alpha = .45f), shape)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings").forEach { (route, label) ->
+                val icon = when (route) {
+                    "home" -> Icons.Outlined.ReceiptLong
+                    "friends" -> Icons.Outlined.People
+                    "settings" -> Icons.Outlined.Settings
+                    else -> Icons.Outlined.Add
+                }
                 if (route == "add") {
-                    FilledIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
-                        Icon(icon, contentDescription = "Add a due")
-                    }
-                } else {
-                    IconButton(onClick = { onSelect(route) }, modifier = Modifier.size(48.dp).semantics { this.selected = selected }) {
-                        Box(Modifier.size(40.dp).background(if (selected) scheme.primaryContainer else Color.Transparent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = label, tint = if (selected) scheme.primary else scheme.onSurfaceVariant)
+                    Box(
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button, onClick = onAdd)
+                            .semantics { contentDescription = "Add a due" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(36.dp).background(scheme.primary, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, null, tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
                         }
                     }
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) scheme.primary else scheme.onSurfaceVariant, maxLines = 1)
+                } else {
+                    val selected = screen == route
+                    val color = if (selected) scheme.primary else scheme.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(route) }),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            label, color = color, fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
