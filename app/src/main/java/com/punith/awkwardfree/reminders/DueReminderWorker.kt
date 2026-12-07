@@ -21,6 +21,7 @@ import com.punith.awkwardfree.R
 import com.punith.awkwardfree.data.Store
 import com.punith.awkwardfree.data.reminderHourFor
 import com.punith.awkwardfree.model.materializeMonthly
+import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.util.money
 import com.punith.awkwardfree.data.localDataOwner
 import com.punith.awkwardfree.data.localDataSelected
@@ -40,7 +41,7 @@ class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(con
         val now = ZonedDateTime.now()
         if (outsideQuietHours(now, store.quietHoursEnabled).isAfter(now)) return Result.retry()
         val today = LocalDate.now()
-        val upcoming = materializeMonthly(store.read(), today).filter { !it.settled && (if (it.owedByMe) store.remindPayables else store.remindReceivables) && try { !LocalDate.parse(it.date).isAfter(today.plusDays(store.reminderLeadDays.toLong())) } catch (_: Exception) { false } }.sortedBy { it.date }
+        val upcoming = selectDueReminders(materializeMonthly(store.read(), today), today, store.reminderLeadDays, store.remindPayables, store.remindReceivables)
         val count = upcoming.size
         if (count == 0) return Result.success()
         val lines = upcoming.take(5).map { due ->
@@ -88,3 +89,10 @@ internal fun scheduleReminders(context: Context, enabled: Boolean, replace: Bool
     val request = PeriodicWorkRequestBuilder<DueReminderWorker>(24, TimeUnit.HOURS).setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
     work.enqueueUniquePeriodicWork("due_reminders", if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, request)
 }
+
+internal fun selectDueReminders(dues: List<Due>, today: LocalDate, leadDays: Int, payables: Boolean, receivables: Boolean): List<Due> =
+    dues.filter { due ->
+        !due.settled && due.remaining().signum() > 0 &&
+            (if (due.owedByMe) payables else receivables) &&
+            runCatching { !LocalDate.parse(due.date).isAfter(today.plusDays(leadDays.coerceIn(0, 7).toLong())) }.getOrDefault(false)
+    }.sortedBy { it.date }
