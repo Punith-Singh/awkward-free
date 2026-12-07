@@ -51,7 +51,23 @@ internal class Store(context: Context, userId: String? = null) {
     var remindReceivables: Boolean
         get() = prefs.getBoolean("remind_receivables", true)
         set(value) { prefs.edit().putBoolean("remind_receivables", value).apply() }
-    fun read(): List<Due> = try { parseDues(JSONArray(prefs.getString("dues", "[]"))) } catch (_: Exception) { emptyList() }
+    fun read(): List<Due> {
+        val raw = prefs.getString("dues", "[]") ?: "[]"
+        val array = try { JSONArray(raw) } catch (_: Exception) { keepUnreadable(raw); return emptyList() }
+        val readable = ArrayList<Due>(array.length())
+        var skipped = false
+        for (i in 0 until array.length()) {
+            try { readable += parseDues(JSONArray().put(array.get(i))).single() }
+            catch (_: Exception) { skipped = true }
+        }
+        if (skipped) keepUnreadable(raw)
+        return readable
+    }
+    fun hasUnreadableRecords(): Boolean = prefs.contains("dues_unreadable")
+    fun unreadableRaw(): String? = prefs.getString("dues_unreadable", null)
+    private fun keepUnreadable(raw: String) {
+        if (!prefs.contains("dues_unreadable")) prefs.edit().putString("dues_unreadable", raw).commit()
+    }
     fun write(dues: List<Due>) { prefs.edit().putString("dues", encodeDues(dues).toString()).apply(); snapshotForBackup(); updateBalanceWidgets(appContext) }
     fun exportBackup(): String = JSONObject().put("version", 5).put("dues", encodeDues(read()))
         .put("upi", upi).put("displayName", displayName).toString(2)
@@ -102,9 +118,13 @@ internal fun localDataOwner(context: Context): String? =
 internal fun localDataSelected(context: Context): Boolean =
     context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE).contains("owner")
 
-internal fun chooseLocalData(context: Context, owner: String?) {
-    check(context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE)
-        .edit().putString("owner", owner.orEmpty()).commit())
+internal fun chooseLocalData(context: Context, owner: String?): Boolean =
+    context.getSharedPreferences("local_data_selection", Context.MODE_PRIVATE)
+        .edit().putString("owner", owner.orEmpty()).commit()
+
+internal fun reminderHourFor(context: Context, owner: String?): Int {
+    val name = if (owner == null) "awkward_free" else "awkward_free_user_$owner"
+    return context.getSharedPreferences(name, Context.MODE_PRIVATE).getInt("reminder_hour", 9).coerceIn(8, 21)
 }
 
 internal fun previousLocalOwners(context: Context): List<String> =
