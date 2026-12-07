@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -19,6 +22,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.Due
@@ -26,10 +32,16 @@ import com.punith.awkwardfree.ui.components.*
 import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.money
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 
 @Composable internal fun DuesDashboard(
-    dues: List<Due>, friends: () -> Unit, add: () -> Unit, details: (Due) -> Unit, nudge: (Due) -> Unit
+    dues: List<Due>,
+    friends: () -> Unit,
+    add: () -> Unit,
+    details: (Due) -> Unit,
+    nudge: (Due) -> Unit,
+    animateBalances: Boolean = true,
 ) {
     var filter by rememberSaveable { mutableStateOf("Open") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -40,6 +52,26 @@ import java.time.LocalDate
     val overdueTotal = late.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
     val receivable = open.filterNot { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
     val payable = open.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
+    val target = DashboardBalances(receivable, payable)
+    val displayed = remember { mutableStateOf(DashboardBalances.Zero) }
+    // Keep animation state outside the lazy item so scrolling cannot restart it.
+    LaunchedEffect(target, animateBalances) {
+        if (!animateBalances) return@LaunchedEffect
+        val start = displayed.value
+        if (start.receivable.compareTo(target.receivable) != 0 ||
+            start.payable.compareTo(target.payable) != 0
+        ) {
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing),
+            ) { fraction, _ ->
+                displayed.value = interpolateBalances(start, target, fraction)
+            }
+        }
+        // Always finish at the exact stored decimal values.
+        displayed.value = target
+    }
     val visible = dues.filter { due ->
         val matches = query.isBlank() || due.name.contains(query.trim(), true) || due.reason.contains(query.trim(), true)
         matches && when (filter) {
@@ -61,24 +93,8 @@ import java.time.LocalDate
                 }
             }
         }
-        item {
-            val net = receivable - payable
-            Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Net balance", color = Color(0xFFD6D0F2), fontSize = 13.sp)
-                Text((if (net.signum() > 0) "+" else if (net.signum() < 0) "−" else "") + money(net.abs().toPlainString()), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 36.sp)
-                Text(if (net.signum() > 0) "More to receive" else if (net.signum() < 0) "More to pay" else "Balanced", color = Color(0xFFD6D0F2), fontSize = 12.sp)
-                HorizontalDivider(color = Color.White.copy(alpha = .16f))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("You’re owed", color = Color(0xFFD6D0F2), fontSize = 12.sp)
-                        Text(money(receivable.toPlainString()), color = Lime, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("You owe", color = Color(0xFFD6D0F2), fontSize = 12.sp)
-                        Text(money(payable.toPlainString()), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
+        item(key = "balance-summary") {
+            AnimatedBalanceCard(displayed.value, target)
         }
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -131,4 +147,104 @@ import java.time.LocalDate
         }
         items(visible, key = { it.id }) { due -> DueCard(due, { details(due) }, { nudge(due) }) }
     }
+}
+
+/** Presentation-only animation: financial totals remain exact BigDecimal values. */
+internal data class DashboardBalances(
+    val receivable: BigDecimal,
+    val payable: BigDecimal,
+) {
+    val net: BigDecimal
+        get() = receivable - payable
+
+    companion object {
+        val Zero = DashboardBalances(BigDecimal.ZERO, BigDecimal.ZERO)
+    }
+}
+
+internal fun interpolateBalances(
+    from: DashboardBalances,
+    to: DashboardBalances,
+    fraction: Float,
+): DashboardBalances {
+    if (fraction <= 0f) return from
+    if (fraction >= 1f) return to
+    val progress = BigDecimal(fraction.toString())
+    fun interpolate(start: BigDecimal, end: BigDecimal): BigDecimal =
+        (start + (end - start) * progress).setScale(2, RoundingMode.HALF_UP)
+    return DashboardBalances(
+        receivable = interpolate(from.receivable, to.receivable),
+        payable = interpolate(from.payable, to.payable),
+    )
+}
+
+private fun signedBalance(value: BigDecimal): String {
+    val sign = when (value.signum()) {
+        1 -> "+"
+        -1 -> "−"
+        else -> ""
+    }
+    return sign + money(value.abs().toPlainString())
+}
+
+@Composable
+private fun AnimatedBalanceCard(displayed: DashboardBalances, target: DashboardBalances) {
+    val secondary = Color(0xFFD6D0F2)
+    Column(
+        Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Net balance", color = secondary, fontSize = 13.sp)
+        BalanceCounter(signedBalance(displayed.net), signedBalance(target.net), Color.White, 36.sp)
+        Text(
+            when (target.net.signum()) {
+                1 -> "More to receive"
+                -1 -> "More to pay"
+                else -> "Balanced"
+            },
+            color = secondary,
+            fontSize = 12.sp,
+        )
+        HorizontalDivider(color = Color.White.copy(alpha = .16f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("You’re owed", color = secondary, fontSize = 12.sp)
+                BalanceCounter(
+                    money(displayed.receivable.toPlainString()),
+                    money(target.receivable.toPlainString()),
+                    Lime,
+                    18.sp,
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text("You owe", color = secondary, fontSize = 12.sp)
+                BalanceCounter(
+                    money(displayed.payable.toPlainString()),
+                    money(target.payable.toPlainString()),
+                    Color.White,
+                    18.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BalanceCounter(
+    visibleAmount: String,
+    actualAmount: String,
+    color: Color,
+    fontSize: TextUnit,
+) {
+    Text(
+        text = visibleAmount,
+        // Screen readers should read the real balance, not every intermediate frame.
+        modifier = Modifier.clearAndSetSemantics { contentDescription = actualAmount },
+        style = MaterialTheme.typography.titleLarge.copy(
+            fontFeatureSettings = "tnum",
+            fontSize = fontSize,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = color,
+    )
 }

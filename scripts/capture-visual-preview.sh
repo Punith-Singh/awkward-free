@@ -66,4 +66,7 @@ select("Edit", "visual-preview/payment-profile.png")
 run("adb", "shell", "input", "keyevent", "4")
 time.sleep(2)
 select("Add a due", "visual-preview/add.png")
+select("I owe them", "visual-preview/add-payable.png")
+select("They owe me")
+select("Create tab", "visual-preview/add-validation.png")
 PY
