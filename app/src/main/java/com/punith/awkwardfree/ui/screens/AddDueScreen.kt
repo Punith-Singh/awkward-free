@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,11 +37,11 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 @Composable internal fun AddScreen(existing: Due?, back: () -> Unit, duplicating: Boolean = false, split: () -> Unit = {}, save: (Due) -> Unit) {
-    var name by remember(existing?.id) { mutableStateOf(existing?.name ?: "") }; var amount by remember(existing?.id) { mutableStateOf(existing?.amount ?: "") }; var reason by remember(existing?.id) { mutableStateOf(existing?.reason ?: "") }; var date by remember(existing?.id) { mutableStateOf(existing?.date ?: LocalDate.now().toString()) }; var phone by remember(existing?.id) { mutableStateOf(existing?.phone ?: "") }; var error by remember { mutableStateOf("") }
-    var owedByMe by remember(existing?.id) { mutableStateOf(existing?.owedByMe ?: false) }
-    var repeatMonthly by remember(existing?.id) { mutableStateOf(existing?.repeatMonthly ?: false) }
+    var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name ?: "") }; var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.amount ?: "") }; var reason by rememberSaveable(existing?.id) { mutableStateOf(existing?.reason ?: "") }; var date by rememberSaveable(existing?.id) { mutableStateOf(existing?.date ?: LocalDate.now().toString()) }; var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone ?: "") }; var error by rememberSaveable { mutableStateOf("") }
+    var owedByMe by rememberSaveable(existing?.id) { mutableStateOf(existing?.owedByMe ?: false) }
+    var repeatMonthly by rememberSaveable(existing?.id) { mutableStateOf(existing?.repeatMonthly ?: false) }
     val context = LocalContext.current
-    var voiceMessage by remember { mutableStateOf("") }
+    var voiceMessage by rememberSaveable { mutableStateOf("") }
     fun fillFromSpeech(transcript: String) {
         val details = parseVoiceDue(transcript)
         details.name?.let { name = it }
@@ -48,7 +49,7 @@ import java.time.LocalDate
         details.reason?.let { reason = it }
         voiceMessage = "Heard: $transcript\nReview all fields and choose a due date before saving."
     }
-    var contactMessage by remember { mutableStateOf("") }
+    var contactMessage by rememberSaveable { mutableStateOf("") }
     val contactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
