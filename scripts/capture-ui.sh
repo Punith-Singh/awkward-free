@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Never seed or clear payment records on a physical Android device.
+if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 && "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 ]]; then
+    echo 'Screenshot fixture requires an Android emulator.' >&2
+    exit 1
+fi
 adb shell wm size 390x844
 adb shell wm density 160
 adb shell settings put system font_scale 1.0
@@ -36,6 +41,7 @@ adb shell am start -n com.punith.awkwardfree/.MainActivity
 sleep 8
 mkdir -p screenshots
 adb exec-out screencap -p > screenshots/home.png
+cp screenshots/home.png screenshots/dues.png
 tap_text() {
     local text="$1"
     adb shell uiautomator dump /sdcard/window.xml >/dev/null
@@ -44,7 +50,9 @@ tap_text() {
     coords=$(python3 - "$text" <<'PYCODE'
 import sys, re, xml.etree.ElementTree as E
 root=E.parse('/tmp/awkward-window.xml')
-for node in root.iter('node'):
+nodes = list(root.iter('node'))
+nodes.sort(key=lambda n: (n.get('content-desc') != sys.argv[1], n.get('clickable') != 'true'))
+for node in nodes:
     if node.get('text') == sys.argv[1] or node.get('content-desc') == sys.argv[1]:
         a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
         print((a+c)//2,(b+d)//2)
@@ -64,6 +72,11 @@ adb shell input keyevent 4
 sleep 2
 adb shell input keyevent 4
 sleep 2
+tap_text 'Add a due'
+sleep 2
+adb exec-out screencap -p > screenshots/add.png
+adb shell input keyevent 4
+sleep 2
 tap_text 'Friends'
 sleep 2
 adb exec-out screencap -p > screenshots/friends.png
@@ -71,6 +84,11 @@ tap_text 'Settings'
 sleep 2
 adb exec-out screencap -p > screenshots/settings.png
 tap_text 'Dues'
+sleep 2
+tap_text 'Settled  1'
+sleep 2
+adb exec-out screencap -p > screenshots/settled.png
+tap_text 'Open  3'
 sleep 2
 # Exercise partial payment and confirm that the displayed balance is updated.
 sleep 2
