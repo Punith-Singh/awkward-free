@@ -17,12 +17,13 @@ class StoreTest {
     private lateinit var store: Store
     @Before fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        DueDatabase.get(context).clearAllTables()
         java.io.File(context.filesDir, "auto_backup").deleteRecursively()
         java.io.File(context.noBackupFilesDir, "app_backup_migrated").delete()
         context.getSharedPreferences("awkward_free", 0).edit().clear().commit()
         store = Store(context)
     }
-    @After fun tearDown() { context.getSharedPreferences("awkward_free", 0).edit().clear().commit(); java.io.File(context.filesDir, "auto_backup").deleteRecursively(); java.io.File(context.noBackupFilesDir, "app_backup_migrated").delete() }
+    @After fun tearDown() { DueDatabase.get(context).clearAllTables(); context.getSharedPreferences("awkward_free", 0).edit().clear().commit(); java.io.File(context.filesDir, "auto_backup").deleteRecursively(); java.io.File(context.noBackupFilesDir, "app_backup_migrated").delete() }
     @Test fun legacyEntriesLoadWithZeroPaid() {
         val legacy = """[{"id":"1","name":"Ananya","amount":"500.00","reason":"Dinner","date":"2026-11-24","phone":"","settled":false,"lastNudged":0}]"""
         context.getSharedPreferences("awkward_free", 0).edit().putString("dues", legacy).commit()
@@ -160,5 +161,29 @@ class StoreTest {
             if (originalSelected) chooseLocalData(context, originalOwner) else selection.edit().clear().commit()
             context.getSharedPreferences("awkward_free_user_$owner", 0).edit().clear().commit()
         }
+    }
+    @Test fun roomImportsLegacyOnlyOnceAndKeepsExactPaise() {
+        val legacy = """[{"id":"once","name":"Friend","amount":"12.34","paidAmount":"0.19","reason":"Dinner","date":"2026-12-07"}]"""
+        val prefs = context.getSharedPreferences("awkward_free", 0)
+        prefs.edit().putString("dues", legacy).commit()
+        assertEquals("12.15", store.read().single().remaining().toPlainString())
+        val row = DueDatabase.get(context).dues().read("").single()
+        assertEquals(1234L, row.amountPaise)
+        assertEquals(19L, row.paidPaise)
+        prefs.edit().putString("dues", "[]").commit()
+        assertEquals("once", Store(context).read().single().id)
+        store.write(emptyList())
+        prefs.edit().putString("dues", legacy).commit()
+        assertTrue(Store(context).read().isEmpty())
+    }
+
+    @Test fun duplicateIdsDoNotOverwriteAnExistingRoomTransaction() {
+        val due = Due(name = "Friend", amount = "10.00", reason = "Lunch", date = "2026-12-07")
+        store.write(listOf(due))
+        try {
+            store.write(listOf(due, due))
+            fail("Duplicate IDs should fail")
+        } catch (_: Exception) { }
+        assertEquals(listOf(due.id), store.read().map { it.id })
     }
 }
