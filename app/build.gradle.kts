@@ -1,8 +1,49 @@
+import org.gradle.testing.jacoco.tasks.JacocoReport
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+
 plugins {
+    id("org.jlleitschuh.gradle.ktlint")
+    id("io.gitlab.arturbosch.detekt")
+    jacoco
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+}
+
+ktlint {
+    version.set("1.5.0")
+    // Initial baseline: publish violations without blocking existing code.
+    ignoreFailures.set(true)
+    filter { exclude("**/generated/**") }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt.yml"))
+    ignoreFailures = false
+}
+
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+jacoco { toolVersion = "0.8.12" }
+
+val domainClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+    include("com/punith/awkwardfree/model/**")
+    exclude("**/*$*")
+}
+val debugCoverage by tasks.registering(JacocoReport::class) {
+    dependsOn("testDebugUnitTest")
+    executionData(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
+    classDirectories.setFrom(domainClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    reports { xml.required.set(true); html.required.set(true) }
+}
+val verifyDomainCoverage by tasks.registering(JacocoCoverageVerification::class) {
+    dependsOn(debugCoverage)
+    executionData(debugCoverage.get().executionData)
+    classDirectories.setFrom(domainClasses)
+    violationRules { rule { limit { minimum = "0.70".toBigDecimal() } } }
 }
 
 android {
