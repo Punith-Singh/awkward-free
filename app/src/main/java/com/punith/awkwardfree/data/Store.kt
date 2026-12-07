@@ -17,6 +17,8 @@ internal class Store(context: Context, userId: String? = null) {
     private val mirror = AutoBackupMirror(appContext)
     private val dao by lazy { DueDatabase.get(appContext).dues() }
     private val ownerKey = userId.orEmpty()
+    private val storageLock = storageLocks.computeIfAbsent(ownerKey) { Any() }
+    private companion object { val storageLocks = java.util.concurrent.ConcurrentHashMap<String, Any>() }
     var automaticSnapshotHealthy: Boolean = true
         private set
 
@@ -74,16 +76,16 @@ internal class Store(context: Context, userId: String? = null) {
         val rows = legacy.distinctBy { it.id }.mapIndexed { index, due -> DueRow.from(ownerKey, index, due) }
         dao.importOnce(ownerKey, rows)
     }
-    fun read(): List<Due> {
+    fun read(): List<Due> = synchronized(storageLock) {
         ensureImported()
-        return dao.read(ownerKey).map { it.toDue() }
+        dao.read(ownerKey).map { it.toDue() }
     }
     fun hasUnreadableRecords(): Boolean = prefs.contains("dues_unreadable")
     fun unreadableRaw(): String? = prefs.getString("dues_unreadable", null)
     private fun keepUnreadable(raw: String) {
         if (!prefs.contains("dues_unreadable")) prefs.edit().putString("dues_unreadable", raw).commit()
     }
-    fun write(dues: List<Due>) {
+    fun write(dues: List<Due>) = synchronized(storageLock) {
         ensureImported()
         val rows = dues.mapIndexed { index, due -> DueRow.from(ownerKey, index, due) }
         val json = encodeDues(dues).toString()
@@ -108,7 +110,7 @@ internal class Store(context: Context, userId: String? = null) {
         require(restoredUpi.length <= 200 && restoredName.length <= 200) { "Invalid settings." }
         return Backup(items, restoredUpi, restoredName)
     }
-    fun restore(backup: Backup): Boolean {
+    fun restore(backup: Backup): Boolean = synchronized(storageLock) {
         ensureImported()
         val rows = backup.dues.mapIndexed { index, due -> DueRow.from(ownerKey, index, due) }
         val json = encodeDues(backup.dues).toString()
@@ -117,7 +119,7 @@ internal class Store(context: Context, userId: String? = null) {
             .putString("upi", backup.upi).putString("display_name", backup.displayName).commit()
         if (saved) { snapshotForBackup(); updateBalanceWidgets(appContext) }
         else automaticSnapshotHealthy = false
-        return saved
+        saved
     }
     private fun encodeDues(dues: List<Due>): JSONArray = JSONArray().also { array -> dues.forEach { d ->
         array.put(JSONObject().put("id", d.id).put("name", d.name).put("amount", d.amount).put("reason", d.reason)
