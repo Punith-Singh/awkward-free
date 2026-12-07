@@ -1,4 +1,3 @@
-import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
 
@@ -29,14 +28,10 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
 jacoco { toolVersion = "0.8.12" }
 
-val domainExecutionData = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec")
-tasks.withType<Test>().configureEach {
-    if (name == "testDebugUnitTest") {
-        extensions.configure<JacocoTaskExtension> {
-            destinationFile = domainExecutionData.get().asFile
-        }
-    }
-}
+// AGP owns unit-test coverage instrumentation and the execution data location.
+val domainExecutionData = layout.buildDirectory.file(
+    "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+)
 
 val domainClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
     include("com/punith/awkwardfree/model/**")
@@ -45,7 +40,10 @@ val domainClasses = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug
 val requireDomainCoverageInputs by tasks.registering {
     dependsOn("testDebugUnitTest")
     doLast {
-        check(domainExecutionData.get().asFile.length() > 0) { "Missing JaCoCo execution data" }
+        val executionFile = domainExecutionData.get().asFile
+        check(executionFile.isFile && executionFile.length() > 0) {
+            "Missing JaCoCo execution data: ${executionFile.absolutePath}"
+        }
         check(!domainClasses.isEmpty) { "No compiled domain classes found for coverage" }
     }
 }
@@ -54,7 +52,11 @@ val debugCoverage by tasks.registering(JacocoReport::class) {
     executionData(domainExecutionData)
     classDirectories.setFrom(domainClasses)
     sourceDirectories.setFrom(files("src/main/java"))
-    reports { xml.required.set(true); html.required.set(true) }
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/debugCoverage/debugCoverage.xml"))
+        html.required.set(true)
+    }
 }
 val verifyDomainCoverage by tasks.registering(JacocoCoverageVerification::class) {
     dependsOn(debugCoverage)
@@ -74,6 +76,12 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildTypes {
+        getByName("debug") {
+            enableUnitTestCoverage = true
+        }
+    }
+    testCoverage { jacocoVersion = "0.8.12" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
