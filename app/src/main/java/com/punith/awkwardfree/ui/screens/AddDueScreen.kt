@@ -8,6 +8,11 @@ import android.provider.ContactsContract
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -152,6 +157,8 @@ internal fun AddScreen(
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (isNew) {
                 TextButton(onClick = split, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Split expense", fontWeight = FontWeight.Medium)
                 }
             }
@@ -161,13 +168,13 @@ internal fun AddScreen(
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Who owes whom?", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Payment type", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 DirectionSelector(owedByMe) { owedByMe = it }
                 Text(
-                    if (owedByMe) "You need to pay someone." else "Someone needs to pay you.",
+                    if (owedByMe) "Money you need to pay" else "Money you need to collect",
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -178,11 +185,20 @@ internal fun AddScreen(
                 onValueChange = { amount = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Amount") },
+                trailingIcon = {
+                    AnimatedVisibility(
+                        visible = amountProblem == null,
+                        enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = .85f),
+                        exit = fadeOut(tween(100)),
+                    ) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = "Valid amount", tint = scheme.primary, modifier = Modifier.size(21.dp))
+                    }
+                },
                 placeholder = { Text("0.00") },
-                prefix = { Text("₹", fontSize = 24.sp, fontWeight = FontWeight.Medium) },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                prefix = { Text("₹ ", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant) },
+                textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 singleLine = true,
                 isError = submitted && amountProblem != null,
                 supportingText = if (submitted && amountProblem != null) {
@@ -400,14 +416,14 @@ private fun DirectionSelector(owedByMe: Boolean, onSelect: (Boolean) -> Unit) {
             val selected = owedByMe == direction
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) scheme.primary else scheme.surfaceVariant.copy(alpha = 0f))
+                    .background(if (selected) scheme.surface else scheme.surfaceVariant.copy(alpha = 0f))
                     .selectable(selected = selected, role = Role.RadioButton) { onSelect(direction) }
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    color = if (selected) scheme.primary else scheme.onSurfaceVariant,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     fontSize = 14.sp,
                 )
