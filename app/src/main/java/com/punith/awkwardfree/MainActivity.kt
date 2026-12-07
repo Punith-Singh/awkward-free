@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } else {
-            val store = remember(uid) { Store(this, uid) }
+            val store = remember(uid) { Store(this@MainActivity, uid) }
             val onboardingPrefs = remember { getSharedPreferences("awkward_free_onboarding", MODE_PRIVATE) }
             var onboardingComplete by remember { mutableStateOf(onboardingPrefs.getBoolean("complete", false)) }
             if (onboardingComplete) {
