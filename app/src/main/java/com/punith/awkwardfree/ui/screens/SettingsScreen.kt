@@ -152,6 +152,24 @@ internal fun SettingsScreen(
             }
         }
         SectionLabel("BACKUP & RESTORE")
+        if (reminderStore.hasUnreadableRecords()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Some records could not be read", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text("Readable dues are still available. Export the preserved original records before attempting recovery.", color = MaterialTheme.colorScheme.onErrorContainer)
+                    val rawExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                        if (uri != null) {
+                            val raw = reminderStore.unreadableRaw()
+                            if (raw != null) runCatching {
+                                context.contentResolver.openOutputStream(uri)?.use { it.write(raw.toByteArray(Charsets.UTF_8)) }
+                                    ?: error("Cannot open file")
+                            }.onFailure { android.widget.Toast.makeText(context, "Could not export recovery data", android.widget.Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                    TextButton(onClick = { rawExport.launch("awkward-free-recovery.json") }) { Text("Export original records") }
+                }
+            }
+        }
         if (onChooseLocalData != null) {
             OutlinedButton(onClick = onChooseLocalData, modifier = Modifier.fillMaxWidth()) { Text("Choose previous local data") }
         }
