@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -181,11 +182,13 @@ import com.punith.awkwardfree.ui.theme.*
     }
     BackHandler(enabled = model.screen != "home") { back() }
     val visibleScreen = if (model.screen == "details" || model.screen == "nudge") model.detailOrigin else model.screen
+    val showBottomBar = visibleScreen in listOf("home", "friends", "settings")
+    val layoutDirection = LocalLayoutDirection.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHost) },
         bottomBar = {
-            if (visibleScreen in listOf("home", "friends", "settings")) {
+            if (showBottomBar) {
                 BottomBar(
                     screen = visibleScreen,
                     onSelect = { navigate(it) },
@@ -197,7 +200,15 @@ import com.punith.awkwardfree.ui.theme.*
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // Let the tab content scroll behind the translucent bar, with room to scroll clear of it.
+        val barClearance = if (showBottomBar) padding.calculateBottomPadding() else 0.dp
+        val screenPadding = PaddingValues(
+            start = padding.calculateStartPadding(layoutDirection),
+            top = padding.calculateTopPadding(),
+            end = padding.calculateEndPadding(layoutDirection),
+            bottom = if (showBottomBar) 0.dp else padding.calculateBottomPadding(),
+        )
+        Box(Modifier.fillMaxSize().padding(screenPadding)) {
             when (visibleScreen) {
                 "home" -> DuesDashboard(
                     dues = dues,
@@ -217,8 +228,9 @@ import com.punith.awkwardfree.ui.theme.*
                         model.screen = "nudge"
                     },
                     animateBalances = model.screen == "home",
+                    barClearance = barClearance,
                 )
-                "friends" -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = "friendDetails" }, { d -> model.detailOrigin = "friends"; model.selectedId = d.id; model.screen = "nudge" }, { id -> model.splitGroupId = id; model.screen = "splitGroup" }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) })
+                "friends" -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = "friendDetails" }, { d -> model.detailOrigin = "friends"; model.selectedId = d.id; model.screen = "nudge" }, { id -> model.splitGroupId = id; model.screen = "splitGroup" }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, barClearance = barClearance)
                 "friendDetails" -> {
                     val reference = dues.firstOrNull { it.id == model.friendReferenceId }
                     val number = reference?.let { normalizePhone(it.phone) }
@@ -272,7 +284,7 @@ import com.punith.awkwardfree.ui.theme.*
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "settings"; model.returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO, barClearance = barClearance) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "settings"; model.returnToNudge = false }
             }
         }
     }
@@ -320,18 +332,30 @@ internal fun BottomBar(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(26.dp)
+    val glassFill = Brush.verticalGradient(
+        listOf(
+            scheme.surface.copy(alpha = .88f),
+            scheme.surfaceContainerHigh.copy(alpha = .80f),
+        ),
+    )
+    val glassEdge = Brush.verticalGradient(
+        listOf(
+            scheme.onSurface.copy(alpha = .18f),
+            scheme.outline.copy(alpha = .30f),
+        ),
+    )
     Box(
-        modifier.fillMaxWidth().background(scheme.surface).padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.widthIn(max = 420.dp).fillMaxWidth()
                 .height(56.dp)
-                .shadow(2.dp, shape)
+                .shadow(4.dp, shape, clip = false)
                 .clip(shape)
-                .background(scheme.surface)
-                .border(1.dp, scheme.outline.copy(alpha = .45f), shape)
+                .background(glassFill)
+                .border(1.dp, glassEdge, shape)
                 .padding(horizontal = 4.dp, vertical = 4.dp)
                 .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,

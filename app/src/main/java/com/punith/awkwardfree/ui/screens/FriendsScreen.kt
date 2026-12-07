@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.*
@@ -31,7 +32,8 @@ import java.util.Locale
 
 @Composable internal fun FriendsScreen(
     dues: List<Due>, upi: String, details: (Due) -> Unit, nudge: (Due) -> Unit,
-    openSplit: (String) -> Unit, onOffset: (Due) -> Unit, onGroupOpened: (Set<String>) -> Unit
+    openSplit: (String) -> Unit, onOffset: (Due) -> Unit, onGroupOpened: (Set<String>) -> Unit,
+    barClearance: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -44,7 +46,7 @@ import java.util.Locale
     }.values.sortedBy { it.first().name.lowercase(Locale.ROOT) }
     val splits = dues.filter { it.splitGroupId.isNotBlank() }.groupBy { it.splitGroupId }.values.filter { group -> group.any { !it.settled } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Friends", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)

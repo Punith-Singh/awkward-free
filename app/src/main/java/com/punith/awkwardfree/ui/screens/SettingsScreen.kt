@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.ui.components.*
@@ -53,6 +54,7 @@ internal fun SettingsScreen(
     onThemeMode: (String) -> Unit = {},
     onChooseLocalData: (() -> Unit)? = null,
     enqueueIO: (suspend () -> Unit) -> Unit,
+    barClearance: Dp = 0.dp,
     save: (String, String) -> Unit
 ) {
     val context = LocalContext.current
@@ -82,8 +84,8 @@ internal fun SettingsScreen(
         currentUpi.trim().length <= 200 && currentUpi.trim().matches(UpiPattern)
 
     Column(
-        Modifier.fillMaxSize().background(scheme.surface)
-            .verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState()).padding(bottom = 16.dp + barClearance),
     ) {
         Text(
             "Settings",
