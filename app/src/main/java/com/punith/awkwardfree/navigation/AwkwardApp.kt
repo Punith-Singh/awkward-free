@@ -94,10 +94,37 @@ import com.punith.awkwardfree.ui.theme.*
         model.backupStatus = if (granted) "Daily reminders enabled." else "Notification permission was not granted."
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) try { context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) } ?: error("Cannot open file"); model.backupStatus = "Backup saved." } catch (_: Exception) { model.backupStatus = "Couldn't save backup. Please try again." }
+        if (uri != null) model.enqueueIO {
+            try {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(store.exportBackup().toByteArray(Charsets.UTF_8)) } ?: error("Cannot open file")
+                }
+                model.backupStatus = "Backup saved."
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { model.backupStatus = "Couldn't save backup. Please try again." }
+        }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) try { val data = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader -> val chars = CharArray(2_000_001); var size = 0; while (size < chars.size) { val n = reader.read(chars, size, chars.size - size); if (n < 0) break; size += n }; require(size <= 2_000_000); String(chars, 0, size) } ?: error("Cannot open file"); model.pendingBackup = store.parseBackup(data); model.backupStatus = "" } catch (_: Exception) { model.backupStatus = "This backup couldn't be read. Your current data is unchanged." }
+        if (uri != null) model.enqueueIO {
+            try {
+                model.pendingBackup = withContext(Dispatchers.IO) {
+                    val data = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                        val chars = CharArray(2_000_001)
+                        var size = 0
+                        while (size < chars.size) {
+                            val n = reader.read(chars, size, chars.size - size)
+                            if (n < 0) break
+                            size += n
+                        }
+                        require(size <= 2_000_000)
+                        String(chars, 0, size)
+                    } ?: error("Cannot open file")
+                    store.parseBackup(data)
+                }
+                model.backupStatus = ""
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { model.backupStatus = "This backup couldn't be read. Your current data is unchanged." }
+        }
     }
     val selected = dues.firstOrNull { it.id == model.selectedId }
     fun update(items: List<Due>) { model.update(items) }
@@ -111,7 +138,7 @@ import com.punith.awkwardfree.ui.theme.*
             scope.launch {
                 val result = snackbarHost.showSnackbar(label, actionLabel = "Undo", duration = SnackbarDuration.Long)
                 if (result == SnackbarResult.ActionPerformed) {
-                    val restored = undo.restore(dues)
+                    val restored = undo.restore(model.dues.value)
                     if (restored != null) update(restored)
                     else snackbarHost.showSnackbar("Couldn’t undo because a tab changed.")
                 }
@@ -163,7 +190,7 @@ import com.punith.awkwardfree.ui.theme.*
                     ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = "friends" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
                 "split" -> SplitDueScreen(dues, { back() }) { entries -> update(entries + dues); navigate("home") }
-                "splitGroup" -> SplitGroupScreen(dues.filter { it.model.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
+                "splitGroup" -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
                 "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" }, { d -> model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 "settled" -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" })
                 "add" -> AddScreen(if (model.editing) selected else model.duplicateOf, { back() }, model.duplicateOf != null, { model.screen = "split" }) { due -> update(if (model.editing) dues.map { if (it.id == due.id) due else it } else listOf(due) + dues); model.selectedId = due.id; if (!model.editing) model.detailOrigin = model.addOrigin; model.editing = false; model.duplicateOf = null; model.screen = "details" }
@@ -182,7 +209,7 @@ import com.punith.awkwardfree.ui.theme.*
     if (model.screen == "details") {
         ModalBottomSheet(onDismissRequest = { back() }) {
             Box(Modifier.fillMaxWidth()) {
-            if (selected != null) DetailScreen(selected, { back() }, { model.editing = true; model.screen = "add" }, { model.selectedId = selected.id; model.screen = "nudge" }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); model.selectedId = null; model.screen = "home" }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { model.duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", model.splitGroupId = ""); model.editing = false; model.screen = "add" }, reminderEnabled, {
+            if (selected != null) DetailScreen(selected, { back() }, { model.editing = true; model.screen = "add" }, { model.selectedId = selected.id; model.screen = "nudge" }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); model.selectedId = null; model.screen = "home" }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { model.duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", splitGroupId = ""); model.editing = false; model.screen = "add" }, reminderEnabled, {
                 scheduleFollowUp(context, localOwner, selected.id, selected.lastNudged)
                 scope.launch { snackbarHost.showSnackbar("Follow-up snoozed for 3 days") }
             }) else EmptyFallback { model.screen = "home" }
