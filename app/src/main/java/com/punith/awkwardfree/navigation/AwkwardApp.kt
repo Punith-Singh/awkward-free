@@ -194,7 +194,24 @@ import com.punith.awkwardfree.ui.theme.*
                 "splitGroup" -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
                 "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" }, { d -> model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 "settled" -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" })
-                "add" -> AddScreen(if (model.editing) selected else model.duplicateOf, { back() }, model.duplicateOf != null, { model.screen = "split" }) { due -> update(if (model.editing) dues.map { if (it.id == due.id) due else it } else listOf(due) + dues); model.selectedId = due.id; if (!model.editing) model.detailOrigin = model.addOrigin; model.editing = false; model.duplicateOf = null; model.screen = "details" }
+                "add" -> AddScreen(
+                    if (model.editing) selected else model.duplicateOf,
+                    { back() }, model.duplicateOf != null, { model.screen = "split" }
+                ) { due ->
+                    val updated = if (model.editing) {
+                        dues.map { if (it.id == due.id) due else it }
+                    } else {
+                        listOf(due) + dues
+                    }
+                    update(updated)
+                    model.selectedId = due.id
+                    if (!model.editing) {
+                        model.detailOrigin = model.addOrigin
+                    }
+                    model.editing = false
+                    model.duplicateOf = null
+                    model.screen = "details"
+                }
                 "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
@@ -220,7 +237,22 @@ import com.punith.awkwardfree.ui.theme.*
     }
     if (model.screen == "nudge") {
         ModalBottomSheet(onDismissRequest = { back() }) {
-            if (selected != null && !selected.owedByMe) NudgeScreen(selected, upi, { back() }, { model.returnToNudge = true; model.screen = "settings" }, reminderEnabled) { followUp -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id == selected.id) it.recordNudgeOpened(opened) else it }); if (followUp) scheduleFollowUp(context, localOwner, selected.id, opened); model.screen = "details" } else EmptyFallback { model.screen = "home" }
+            if (selected != null && !selected.owedByMe) {
+                NudgeScreen(
+                    selected, upi, { back() },
+                    { model.returnToNudge = true; model.screen = "settings" },
+                    reminderEnabled
+                ) { followUp ->
+                    val opened = System.currentTimeMillis()
+                    update(dues.map { if (it.id == selected.id) it.recordNudgeOpened(opened) else it })
+                    if (followUp) {
+                        scheduleFollowUp(context, localOwner, selected.id, opened)
+                    }
+                    model.screen = "details"
+                }
+            } else {
+                EmptyFallback { model.screen = "home" }
+            }
         }
     }
     model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = "home" } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }

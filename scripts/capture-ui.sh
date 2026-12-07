@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Never seed or clear payment records on a physical Android device.
+if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != 1 && "$(adb shell getprop ro.boot.qemu | tr -d '\r')" != 1 ]]; then
+    echo 'Screenshot fixture requires an Android emulator.' >&2
+    exit 1
+fi
 adb shell wm size 390x844
 adb shell wm density 160
 adb shell settings put system font_scale 1.0
@@ -7,6 +12,8 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+# CI emulator only: clear previous instrumentation data and Room migration markers.
+adb shell pm clear com.punith.awkwardfree
 python3 - <<'PY'
 import json, xml.etree.ElementTree as E
 root=E.Element('map')
@@ -20,15 +27,21 @@ string('dues',json.dumps([
  {'id':'3','name':'Priya','amount':'600.00','reason':'Movie tickets','date':'2026-11-30','phone':'','settled':False,'lastNudged':0},
  {'id':'4','name':'Sam','amount':'800.00','reason':'Lunch','date':'2026-11-20','phone':'','settled':True,'lastNudged':0}]))
 E.ElementTree(root).write('/tmp/awkward_free.xml',encoding='utf-8',xml_declaration=True)
+onboarding=E.Element('map')
+E.SubElement(onboarding,'boolean',{'name':'complete','value':'true'})
+E.ElementTree(onboarding).write('/tmp/awkward_free_onboarding.xml',encoding='utf-8',xml_declaration=True)
 PY
 adb push /tmp/awkward_free.xml /data/local/tmp/awkward_free.xml
 adb shell run-as com.punith.awkwardfree mkdir -p shared_prefs
 adb shell run-as com.punith.awkwardfree cp /data/local/tmp/awkward_free.xml shared_prefs/awkward_free.xml
+adb push /tmp/awkward_free_onboarding.xml /data/local/tmp/awkward_free_onboarding.xml
+adb shell run-as com.punith.awkwardfree cp /data/local/tmp/awkward_free_onboarding.xml shared_prefs/awkward_free_onboarding.xml
 adb shell am force-stop com.punith.awkwardfree
 adb shell am start -n com.punith.awkwardfree/.MainActivity
 sleep 8
 mkdir -p screenshots
 adb exec-out screencap -p > screenshots/home.png
+cp screenshots/home.png screenshots/dues.png
 tap_text() {
     local text="$1"
     adb shell uiautomator dump /sdcard/window.xml >/dev/null
@@ -37,8 +50,10 @@ tap_text() {
     coords=$(python3 - "$text" <<'PYCODE'
 import sys, re, xml.etree.ElementTree as E
 root=E.parse('/tmp/awkward-window.xml')
-for node in root.iter('node'):
-    if node.get('text') == sys.argv[1]:
+nodes = list(root.iter('node'))
+nodes.sort(key=lambda n: (n.get('content-desc') != sys.argv[1], n.get('clickable') != 'true'))
+for node in nodes:
+    if node.get('text') == sys.argv[1] or node.get('content-desc') == sys.argv[1]:
         a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
         print((a+c)//2,(b+d)//2)
         break
@@ -53,20 +68,29 @@ adb exec-out screencap -p > screenshots/detail.png
 tap_text 'Send a nudge'
 sleep 3
 adb exec-out screencap -p > screenshots/nudge.png
-adb shell input tap 195 805
-sleep 3
+adb shell input keyevent 4
+sleep 2
+adb shell input keyevent 4
+sleep 2
+tap_text 'Add a due'
+sleep 2
 adb exec-out screencap -p > screenshots/add.png
-adb shell input tap 118 805
+adb shell input keyevent 4
 sleep 2
-adb exec-out screencap -p > screenshots/dues.png
-adb shell input tap 272 805
+tap_text 'Friends'
 sleep 2
-adb exec-out screencap -p > screenshots/settled.png
-adb shell input tap 349 805
+adb exec-out screencap -p > screenshots/friends.png
+tap_text 'Settings'
 sleep 2
 adb exec-out screencap -p > screenshots/settings.png
+tap_text 'Dues'
+sleep 2
+tap_text 'Settled  1'
+sleep 2
+adb exec-out screencap -p > screenshots/settled.png
+tap_text 'Open  3'
+sleep 2
 # Exercise partial payment and confirm that the displayed balance is updated.
-adb shell input tap 49 805
 sleep 2
 tap_text 'Ananya'
 sleep 2

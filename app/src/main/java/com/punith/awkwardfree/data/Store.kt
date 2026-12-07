@@ -24,11 +24,22 @@ internal class Store(context: Context, userId: String? = null) {
         private set
 
     init {
-        mirror.restoreIfAbsent(prefsName, prefs, ::parseBackup)
-        if (prefs.all.isNotEmpty()) automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup)
-        val migrated = java.io.File(appContext.noBackupFilesDir, "app_backup_migrated")
-        if (!migrated.exists() && mirror.snapshotExistingAccounts(::parseBackup)) {
-            runCatching { migrated.writeText("1") }
+        synchronized(storageLock) {
+            mirror.restoreIfAbsent(prefsName, prefs, ::parseBackup)
+            if (dao.imported(ownerKey) != 0) {
+                // Never publish an older compatibility mirror after a crash between
+                // the Room transaction and preference write.
+                val raw = prefs.getString("dues", "[]") ?: "[]"
+                val valid = runCatching { parseDues(JSONArray(raw)) }.isSuccess
+                if (!valid) keepUnreadable(raw)
+                snapshotForBackup()
+            } else if (prefs.all.isNotEmpty()) {
+                automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup)
+            }
+            val migrated = java.io.File(appContext.noBackupFilesDir, "app_backup_migrated")
+            if (!migrated.exists() && mirror.snapshotExistingAccounts(::parseBackup)) {
+                runCatching { migrated.writeText("1") }
+            }
         }
     }
     private fun snapshotForBackup() = synchronized(storageLock) {
@@ -44,18 +55,24 @@ internal class Store(context: Context, userId: String? = null) {
         }
         automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup)
     }
+    private fun saveMirroredSetting(edit: android.content.SharedPreferences.Editor.() -> Unit) {
+        synchronized(storageLock) {
+            val saved = prefs.edit().apply(edit).commit()
+            if (saved) snapshotForBackup() else automaticSnapshotHealthy = false
+        }
+    }
     var upi: String
         get() = prefs.getString("upi", "") ?: ""
-        set(value) { prefs.edit().putString("upi", value).apply(); snapshotForBackup() }
+        set(value) { saveMirroredSetting { putString("upi", value) } }
     var displayName: String
         get() = prefs.getString("display_name", "") ?: ""
-        set(value) { prefs.edit().putString("display_name", value).apply(); snapshotForBackup() }
+        set(value) { saveMirroredSetting { putString("display_name", value) } }
     var remindersEnabled: Boolean
         get() = prefs.getBoolean("reminders_enabled", false)
-        set(value) { prefs.edit().putBoolean("reminders_enabled", value).apply(); snapshotForBackup() }
+        set(value) { saveMirroredSetting { putBoolean("reminders_enabled", value) } }
     var quietHoursEnabled: Boolean
         get() = prefs.getBoolean("quiet_hours", true)
-        set(value) { prefs.edit().putBoolean("quiet_hours", value).apply(); snapshotForBackup() }
+        set(value) { saveMirroredSetting { putBoolean("quiet_hours", value) } }
     var reminderHour: Int
         get() = prefs.getInt("reminder_hour", 9).coerceIn(8, 21)
         set(value) { prefs.edit().putInt("reminder_hour", value.coerceIn(8, 21)).apply() }
@@ -108,8 +125,10 @@ internal class Store(context: Context, userId: String? = null) {
         if (mirrored) snapshotForBackup() else automaticSnapshotHealthy = false
         updateBalanceWidgets(appContext)
     }
-    fun exportBackup(): String = JSONObject().put("version", 5).put("dues", encodeDues(read()))
-        .put("upi", upi).put("displayName", displayName).toString(2)
+    fun exportBackup(): String = synchronized(storageLock) {
+        JSONObject().put("version", 5).put("dues", encodeDues(read()))
+            .put("upi", upi).put("displayName", displayName).toString(2)
+    }
     fun parseBackup(text: String): Backup {
         require(text.length <= 2_000_000) { "Backup file is too large." }
         val json = JSONObject(text)

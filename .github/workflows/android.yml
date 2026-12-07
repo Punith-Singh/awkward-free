@@ -20,9 +20,13 @@ jobs:
           gradle-version: '8.9'
       - run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Kotlin correctness and formatting reports
-        run: bash ./gradlew :app:detekt :app:ktlintCheck
+        run: bash ./gradlew :app:detekt :app:ktlintCheck --continue
       - name: Domain coverage
+        if: ${{ !cancelled() }}
         run: bash ./gradlew :app:debugCoverage :app:verifyDomainCoverage
+      - name: Report measured domain coverage
+        if: ${{ !cancelled() }}
+        run: python3 scripts/report-domain-coverage.py
       - name: Upload quality reports and Room schema
         if: always()
         uses: actions/upload-artifact@v4
