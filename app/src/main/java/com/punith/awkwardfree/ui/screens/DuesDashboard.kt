@@ -18,13 +18,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.TextUnit
+import java.text.NumberFormat
+import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.Due
@@ -64,7 +64,7 @@ import java.time.LocalDate
             animate(
                 initialValue = 0f,
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing),
+                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
             ) { fraction, _ ->
                 displayed.value = interpolateBalances(start, target, fraction)
             }
@@ -86,7 +86,7 @@ import java.time.LocalDate
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Keep track, stay friends.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text("Your payments at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(Lavender, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = Violet, modifier = Modifier.size(21.dp))
@@ -94,7 +94,7 @@ import java.time.LocalDate
             }
         }
         item(key = "balance-summary") {
-            AnimatedBalanceCard(displayed.value, target)
+            AnimatedBalanceCard(displayed, target)
         }
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,19 +124,19 @@ import java.time.LocalDate
         }
         item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(if (filter == "Open") "Open dues" else "$filter dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text("${visible.size} items", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) } }
         if (visible.isEmpty()) item {
-            Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(24.dp), 2.dp).padding(horizontal = 22.dp, vertical = 28.dp),
+            Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(24.dp), 2.dp).padding(horizontal = 22.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(58.dp).background(Lavender, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = Violet, modifier = Modifier.size(26.dp))
                 }
                 val emptyTitle = when {
-                    dues.isEmpty() -> "Good friends. Clear tabs."
+                    dues.isEmpty() -> "No tabs yet"
                     query.isNotBlank() -> "No matching tabs"
                     filter == "Overdue" -> "Nothing overdue"
                     filter == "Settled" -> "No settled tabs yet"
                     else -> "You’re all caught up"
                 }
-                val emptyText = if (dues.isEmpty()) "Add your first tab and keep the little things easy." else "Try another filter or search."
+                val emptyText = if (dues.isEmpty()) "Add a payment to get started." else "Try another filter or search."
                 Text(emptyTitle, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dues.isEmpty()) TextButton(onClick = add) {
@@ -188,14 +188,26 @@ private fun signedBalance(value: BigDecimal): String {
 }
 
 @Composable
-private fun AnimatedBalanceCard(displayed: DashboardBalances, target: DashboardBalances) {
+private fun AnimatedBalanceCard(displayedState: State<DashboardBalances>, target: DashboardBalances) {
+    val displayed = displayedState.value
+    val counting = displayed != target
+    val formatter = remember { NumberFormat.getNumberInstance(Locale("en", "IN")).apply { maximumFractionDigits = 0 } }
+    fun shown(value: BigDecimal, finalValue: BigDecimal, signed: Boolean = false): String {
+        if (!counting || value.compareTo(finalValue) == 0) {
+            return if (signed) signedBalance(finalValue) else money(finalValue.toPlainString())
+        }
+        // Whole rupees while moving; never expose interpolation precision or paise as rupees.
+        val rupees = value.setScale(0, RoundingMode.DOWN)
+        val sign = if (!signed || rupees.signum() == 0) "" else if (rupees.signum() < 0) "−" else "+"
+        return sign + "₹" + formatter.format(rupees.abs())
+    }
     val secondary = Color(0xFFD6D0F2)
     Column(
-        Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(24.dp)).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(20.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("Net balance", color = secondary, fontSize = 13.sp)
-        BalanceCounter(signedBalance(displayed.net), signedBalance(target.net), Color.White, 36.sp)
+        BalanceCounter(shown(displayed.net, target.net, signed = true), signedBalance(target.net), Color.White, 34.sp)
         Text(
             when (target.net.signum()) {
                 1 -> "More to receive"
@@ -210,7 +222,7 @@ private fun AnimatedBalanceCard(displayed: DashboardBalances, target: DashboardB
             Column(Modifier.weight(1f)) {
                 Text("You’re owed", color = secondary, fontSize = 12.sp)
                 BalanceCounter(
-                    money(displayed.receivable.toPlainString()),
+                    shown(displayed.receivable, target.receivable),
                     money(target.receivable.toPlainString()),
                     Lime,
                     18.sp,
@@ -219,7 +231,7 @@ private fun AnimatedBalanceCard(displayed: DashboardBalances, target: DashboardB
             Column(Modifier.weight(1f)) {
                 Text("You owe", color = secondary, fontSize = 12.sp)
                 BalanceCounter(
-                    money(displayed.payable.toPlainString()),
+                    shown(displayed.payable, target.payable),
                     money(target.payable.toPlainString()),
                     Color.White,
                     18.sp,
