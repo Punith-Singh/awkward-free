@@ -116,7 +116,7 @@ import com.punith.awkwardfree.util.reportFailure
                 }
                 model.backupStatus = "Backup saved."
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { model.backupStatus = "Couldn't save backup. Please try again." }
+            catch (failure: Exception) { reportFailure("Export backup", failure); model.backupStatus = "Couldn't save backup. Please try again." }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -138,7 +138,7 @@ import com.punith.awkwardfree.util.reportFailure
                 }
                 model.backupStatus = ""
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { model.backupStatus = "This backup couldn't be read. Your current data is unchanged." }
+            catch (failure: Exception) { reportFailure("Import backup", failure); model.backupStatus = "This backup couldn't be read. Your current data is unchanged." }
         }
     }
     val selected = dues.firstOrNull { it.id == model.selectedId }
