@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -89,7 +91,7 @@ private fun VoiceCaptureDialog(close: () -> Unit, accept: (String) -> Unit) {
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         }
-        val engine = try { SpeechRecognizer.createSpeechRecognizer(context) } catch (_: RuntimeException) { null }
+        val engine = try { SpeechRecognizer.createSpeechRecognizer(context) } catch (failure: RuntimeException) { reportFailure("Create speech recognizer", failure); null }
         recognizer = engine
         try {
             requireNotNull(engine).setRecognitionListener(listener)
@@ -98,7 +100,7 @@ private fun VoiceCaptureDialog(close: () -> Unit, accept: (String) -> Unit) {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag("en-IN").toLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             })
-        } catch (_: RuntimeException) {
+        } catch (failure: RuntimeException) { reportFailure("Start speech recognition", failure);
             phase = CapturePhase.Error
             error = "Couldn't start the microphone."
         }
