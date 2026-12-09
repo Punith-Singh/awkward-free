@@ -1,6 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
 import java.math.BigDecimal
+import java.time.LocalDate
+import com.punith.awkwardfree.model.Due
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,5 +51,38 @@ class DashboardBalancesTest {
         val target = balances("99999999999.99", "50000000000.01")
         assertEquals(target, interpolateBalances(DashboardBalances.Zero, target, 1f))
         assertEquals(BigDecimal("49999999999.98"), target.net)
+    }
+    @Test
+    fun proportionMatchesIncomingAndOutgoingAmounts() {
+        assertEquals(0f, receivableFraction(DashboardBalances.Zero), .0001f)
+        assertEquals(1f, receivableFraction(balances("2350", "0")), .0001f)
+        assertEquals(4250f / 4550f, receivableFraction(balances("4250", "300")), .0001f)
+        assertEquals(600f / 2050f, receivableFraction(balances("600", "1450")), .0001f)
+        assertEquals(.5f, receivableFraction(balances("500", "500")), .0001f)
+        assertEquals(0f, receivableFraction(balances("0", "850")), .0001f)
+    }
+
+    @Test
+    fun barRevealsAndClearsUsingTheSameAnimationFraction() {
+        assertEquals(0f, interpolateBarFill(0f, 1f, 0f), .0001f)
+        assertEquals(.25f, interpolateBarFill(0f, 1f, .25f), .0001f)
+        assertEquals(1f, interpolateBarFill(0f, 1f, 1f), .0001f)
+        assertEquals(.25f, interpolateBarFill(1f, 0f, .75f), .0001f)
+        assertEquals(0f, interpolateBarFill(1f, 0f, 1f), .0001f)
+        assertEquals(1f, interpolateBarFill(1f, 1f, .5f), .0001f)
+    }
+
+    @Test
+    fun summaryUsesDistinctPeopleAndRelevantDueDates() {
+        val today = LocalDate.of(2026, 12, 9)
+        val alice = Due(name = "Alice", amount = "500.00", reason = "Lunch", date = "2026-12-08")
+        val another = alice.copy(id = "another", date = "2026-12-30")
+        val bob = Due(name = "Bob", amount = "200.00", reason = "Travel", date = "2026-12-30")
+        val payable = Due(name = "Carol", amount = "1450.00", reason = "Dinner", date = "2026-12-10", owedByMe = true)
+        assertEquals("2 people owe you · 1 overdue", balanceSummary(listOf(alice, another, bob), balances("1200", "0"), today))
+        assertEquals("You owe 1 person · 1 due this week", balanceSummary(listOf(alice, payable), balances("500", "1450"), today))
+        assertEquals("1 to receive · 1 to pay", balanceSummary(listOf(alice, payable), balances("500", "500"), today))
+        assertEquals("No active payments", balanceSummary(emptyList(), DashboardBalances.Zero, today))
+        assertEquals("No active payments", balanceSummary(listOf(alice.copy(settled = true)), DashboardBalances.Zero, today))
     }
 }
