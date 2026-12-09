@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.SavedStateHandle
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 import androidx.lifecycle.viewModelScope
 import com.punith.awkwardfree.data.Backup
 import com.punith.awkwardfree.data.DuePersistence
@@ -17,7 +20,10 @@ import java.time.LocalDate
 import java.util.logging.Logger
 import kotlinx.coroutines.CancellationException
 
-internal class DuesViewModel(private val repository: DuePersistence) : ViewModel() {
+internal class DuesViewModel(
+    private val repository: DuePersistence,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+) : ViewModel() {
     private val _dues = MutableStateFlow<List<Due>>(emptyList())
     val dues = _dues.asStateFlow()
     private val _ready = MutableStateFlow(false)
@@ -25,17 +31,62 @@ internal class DuesViewModel(private val repository: DuePersistence) : ViewModel
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
     private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
-    var screen by mutableStateOf("home")
-    var detailOrigin by mutableStateOf("home")
-    var addOrigin by mutableStateOf("home")
-    var friendReferenceId by mutableStateOf<String?>(null)
-    var selectedId by mutableStateOf<String?>(null)
-    var splitGroupId by mutableStateOf<String?>(null)
-    var editing by mutableStateOf(false)
-    var duplicateOf by mutableStateOf<Due?>(null)
-    var returnToNudge by mutableStateOf(false)
+    private fun <T> savedValue(key: String, initial: T): ReadWriteProperty<Any?, T> {
+        var value by mutableStateOf(savedState.get<T>(key) ?: initial)
+        return object : ReadWriteProperty<Any?, T> {
+            override fun getValue(thisRef: Any?, property: KProperty<*>): T = value
+            override fun setValue(thisRef: Any?, property: KProperty<*>, newValue: T) {
+                savedState[key] = newValue
+                value = newValue
+            }
+        }
+    }
+
+    private fun savedRoute(key: String): ReadWriteProperty<Any?, AppRoute> {
+        var value by mutableStateOf(AppRoute.restored(savedState.get<String>(key)))
+        return object : ReadWriteProperty<Any?, AppRoute> {
+            override fun getValue(thisRef: Any?, property: KProperty<*>): AppRoute = value
+            override fun setValue(thisRef: Any?, property: KProperty<*>, newValue: AppRoute) {
+                savedState[key] = newValue.name
+                value = newValue
+            }
+        }
+    }
+
+    var screen by savedRoute("screen")
+    var detailOrigin by savedRoute("detailOrigin")
+    var addOrigin by savedRoute("addOrigin")
+    var friendReferenceId by savedValue<String?>("friendReferenceId", null)
+    var selectedId by savedValue<String?>("selectedId", null)
+    var splitGroupId by savedValue<String?>("splitGroupId", null)
+    var editing by savedValue("editing", false)
+    var returnToNudge by savedValue("returnToNudge", false)
+    private var duplicatePending by savedValue("duplicatePending", false)
+    private var duplicateDraft by mutableStateOf<Due?>(null)
+    var duplicateOf: Due?
+        get() = duplicateDraft
+        set(value) {
+            duplicateDraft = value
+            duplicatePending = value != null
+        }
+    // Never persist complete backup contents or financial drafts in saved instance state.
     var pendingBackup by mutableStateOf<Backup?>(null)
     var backupStatus by mutableStateOf("")
+    private var navigationRestored = false
+
+    private fun restoreNavigation(records: List<Due>) {
+        if (navigationRestored) return
+        navigationRestored = true
+        if (!detailOrigin.isDetailOrigin) detailOrigin = AppRoute.HOME
+        detailOrigin = restoredRoute(detailOrigin, records, selectedId, friendReferenceId, splitGroupId, false, false)
+        if (addOrigin !in setOf(AppRoute.HOME, AppRoute.FRIENDS, AppRoute.SETTINGS)) addOrigin = AppRoute.HOME
+        screen = restoredRoute(screen, records, selectedId, friendReferenceId, splitGroupId, editing, duplicatePending)
+        if (screen != AppRoute.ADD) editing = false
+        if (screen != AppRoute.SETTINGS || records.none { it.id == selectedId && !it.settled && !it.owedByMe }) {
+            returnToNudge = false
+        }
+        duplicateOf = null
+    }
     private val logger = Logger.getLogger("AwkwardFree.Dues")
     private var revision = 0L
     private var generation = 0L
@@ -78,6 +129,7 @@ internal class DuesViewModel(private val repository: DuePersistence) : ViewModel
                 val records = repository.refresh()
                 confirmedRecords = records
                 if (requested == revision) _dues.value = records
+                restoreNavigation(records)
                 _ready.value = true
                 _error.value = null
             } catch (cancelled: CancellationException) {
