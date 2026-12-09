@@ -25,17 +25,18 @@ internal fun createFriendStatement(context: Context, dues: List<Due>): android.n
         fun startPage() {
             page?.let { pdf.finishPage(it) }
             pageNumber++
-            page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            val newPage = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, pageNumber).create())
+            page = newPage
             y = 50f
             paint.color = Color.rgb(36, 29, 80)
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             paint.textSize = 19f
-            page!!.canvas.drawText("Awkward-Free · Friend statement", 40f, y, paint)
+            newPage.canvas.drawText("Awkward-Free · Friend statement", 40f, y, paint)
             y += 25f
             paint.typeface = Typeface.DEFAULT
             paint.color = Color.DKGRAY
             paint.textSize = 10f
-            page!!.canvas.drawText("Open tabs · ${LocalDate.now()} · Page $pageNumber", 40f, y, paint)
+            newPage.canvas.drawText("Open tabs · ${LocalDate.now()} · Page $pageNumber", 40f, y, paint)
             y += 25f
         }
         fun line(value: String, bold: Boolean = false) {
@@ -52,7 +53,8 @@ internal fun createFriendStatement(context: Context, dues: List<Due>): android.n
                     paint.color = Color.DKGRAY
                 }
                 val count = paint.breakText(text, true, 510f, null).coerceAtLeast(1)
-                page!!.canvas.drawText(text.substring(0, count), 40f, y, paint)
+                val currentPage = checkNotNull(page) { "Statement page must be open" }
+                currentPage.canvas.drawText(text.substring(0, count), 40f, y, paint)
                 text = text.substring(count).trimStart()
                 y += 17f
             }

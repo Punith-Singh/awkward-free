@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.app.DatePickerDialog
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -78,7 +80,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                         people[index] = people[index].copy(name = cursor.getString(0).orEmpty().trim(), phone = normalizePhone(raw) ?: raw)
                     }
                 }
-            } catch (_: Exception) { error = "Could not read contact. Enter their details manually." }
+            } catch (failure: Exception) { reportFailure("Read split contact", failure); error = "Could not read contact. Enter their details manually." }
         }
     }
     val savedPeople = existingDues.filter { it.name.isNotBlank() && normalizePhone(it.phone) != null }
@@ -221,7 +223,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                             contactIndex = index
                                             try {
                                                 contactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                                            } catch (_: ActivityNotFoundException) {
+                                            } catch (failure: ActivityNotFoundException) { reportFailure("Launch split contact picker", failure);
                                                 error = "Contact picker unavailable. Enter the details manually."
                                             }
                                         }) { Icon(Icons.Outlined.Contacts, "Choose contact") }

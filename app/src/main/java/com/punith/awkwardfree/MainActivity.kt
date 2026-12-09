@@ -1,5 +1,7 @@
 package com.punith.awkwardfree
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.os.Bundle
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -89,7 +91,7 @@ class MainActivity : ComponentActivity() {
                                         old.displayName to old.read().size
                                     }
                                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                catch (_: Exception) { sourceError = true }
+                                catch (failure: Exception) { reportFailure("Load previous source", failure); sourceError = true }
                             }
                             val label = if (owner == null) "Device / guest data" else summary?.first.orEmpty().ifBlank { "Previous local data $index" }
                             OutlinedButton(onClick = {
@@ -111,7 +113,7 @@ class MainActivity : ComponentActivity() {
                                             sourceSelected = true
                                         } else chooserError = true
                                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                                    catch (_: Exception) { chooserError = true }
+                                    catch (failure: Exception) { reportFailure("Select local data source", failure); chooserError = true }
                                     finally { choosing = false }
                                 }
                             }, enabled = summary != null && !choosing, modifier = Modifier.fillMaxWidth()) {
@@ -130,7 +132,7 @@ class MainActivity : ComponentActivity() {
                     loadedStore = withContext(Dispatchers.IO) { Store(applicationContext, uid) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (failure: Exception) { reportFailure("Open local data", failure);
                     storeLoadFailed = true
                 }
             }

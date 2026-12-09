@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -151,7 +153,7 @@ internal fun SettingsScreen(
                                 }
                             } catch (error: kotlinx.coroutines.CancellationException) {
                                 throw error
-                            } catch (_: Exception) {
+                            } catch (failure: Exception) { reportFailure("Export recovery data", failure);
                                 android.widget.Toast.makeText(
                                     appContext, "Could not export recovery data", android.widget.Toast.LENGTH_LONG
                                 ).show()

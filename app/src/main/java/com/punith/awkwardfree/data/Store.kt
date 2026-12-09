@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.data
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.content.Context
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.widget.updateBalanceWidgets
@@ -87,12 +89,12 @@ internal class Store(context: Context, userId: String? = null) {
         set(value) { prefs.edit().putBoolean("remind_receivables", value).apply() }
     private fun readLegacy(): List<Due> {
         val raw = prefs.getString("dues", "[]") ?: "[]"
-        val array = try { JSONArray(raw) } catch (_: Exception) { keepUnreadable(raw); return emptyList() }
+        val array = try { JSONArray(raw) } catch (failure: Exception) { reportFailure("Parse legacy records", failure); keepUnreadable(raw); return emptyList() }
         val readable = ArrayList<Due>(array.length())
         var skipped = false
         for (i in 0 until array.length()) {
             try { readable += parseDues(JSONArray().put(array.get(i))).single() }
-            catch (_: Exception) { skipped = true }
+            catch (failure: Exception) { reportFailure("Parse legacy record", failure); skipped = true }
         }
         if (skipped) keepUnreadable(raw)
         return readable
