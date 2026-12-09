@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.reminders
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,7 +77,7 @@ class FollowUpWorker(context: Context, params: WorkerParameters) : Worker(contex
             .setContentTitle("Time for a follow-up?")
             .setContentText("${due.name} · ${money(due.remaining().toPlainString())}. Tap to review your message.")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(pending).build()
-        try { NotificationManagerCompat.from(applicationContext).notify(("follow-up:$owner:$dueId").hashCode(), notification) } catch (_: SecurityException) { }
+        try { NotificationManagerCompat.from(applicationContext).notify(("follow-up:$owner:$dueId").hashCode(), notification) } catch (failure: SecurityException) { reportFailure("Post follow-up reminder", failure); }
         return Result.success()
     }
 }

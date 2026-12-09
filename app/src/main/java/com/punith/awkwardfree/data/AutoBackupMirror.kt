@@ -1,6 +1,7 @@
 package com.punith.awkwardfree.data
 
 import android.app.backup.BackupManager
+import com.punith.awkwardfree.util.reportFailure
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
@@ -33,7 +34,7 @@ internal class AutoBackupMirror(private val context: Context) {
                 .putString("upi", backup.upi).putString("display_name", backup.displayName)
                 .putBoolean("reminders_enabled", json.optBoolean("remindersEnabled", false))
                 .putBoolean("quiet_hours", json.optBoolean("quietHoursEnabled", true)).commit())
-        }
+        }.onFailure { reportFailure("Restore automatic backup", it) }
     }
 
     fun snapshot(name: String, prefs: SharedPreferences, validate: (String) -> Backup): Boolean =
@@ -57,7 +58,7 @@ internal class AutoBackupMirror(private val context: Context) {
                 throw error
             }
             BackupManager(context).dataChanged()
-        }.isSuccess
+        }.onFailure { reportFailure("Write automatic backup", it) }.isSuccess
 
     fun snapshotExistingAccounts(validate: (String) -> Backup): Boolean {
         val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")

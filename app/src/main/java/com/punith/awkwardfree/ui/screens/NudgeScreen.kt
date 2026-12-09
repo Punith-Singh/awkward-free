@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -60,7 +62,7 @@ import com.punith.awkwardfree.reminders.suggestedFollowUpTone
                 val url = if (number == null) "https://wa.me/?text=${Uri.encode(shareText)}" else "https://wa.me/$number?text=${Uri.encode(shareText)}"
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 onOpened(followUp && remindersEnabled)
-            } catch (_: Exception) { error = "Couldn't open WhatsApp. Check that WhatsApp or a browser is installed." }
+            } catch (failure: Exception) { reportFailure("Open payment reminder", failure); error = "Couldn't open WhatsApp. Check that WhatsApp or a browser is installed." }
         })
     }
     confirmTone?.let { next -> AlertDialog(onDismissRequest = { confirmTone = null }, title = { Text("Change the tone?") }, text = { Text("This replaces the edits you made to the message.") }, confirmButton = { TextButton(onClick = { chooseTone(next); confirmTone = null }) { Text("Change tone") } }, dismissButton = { TextButton(onClick = { confirmTone = null }) { Text("Keep message") } }) }

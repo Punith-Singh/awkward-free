@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -101,7 +103,7 @@ import java.util.Locale
                                 .putExtra(Intent.EXTRA_STREAM, uri)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             context.startActivity(Intent.createChooser(send, "Share statement"))
-                        } catch (_: Exception) {
+                        } catch (failure: Exception) { reportFailure("Share friend statement", failure);
                             Toast.makeText(context, "Couldn’t create or share the statement.", Toast.LENGTH_LONG).show()
                         }
                     }
@@ -139,7 +141,7 @@ import java.util.Locale
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$phone?text=${Uri.encode(message)}")))
                     onGroupOpened(group.map { it.id }.toSet())
                     pendingReminder = null
-                } catch (_: Exception) { error = "Couldn’t open WhatsApp." }
+                } catch (failure: Exception) { reportFailure("Open group reminder", failure); error = "Couldn’t open WhatsApp." }
             }) { Text("Open WhatsApp") } },
             dismissButton = { TextButton(onClick = { pendingReminder = null }) { Text("Cancel") } })
     }
