@@ -1,6 +1,7 @@
 package com.punith.awkwardfree.navigation
 
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.SavedStateHandle
 import com.punith.awkwardfree.data.Backup
 import com.punith.awkwardfree.data.DuePersistence
 import com.punith.awkwardfree.model.Due
@@ -116,6 +117,48 @@ class DuesViewModelRecoveryTest {
             runCurrent()
             assertTrue(model.ready.value)
             assertEquals(listOf(original), model.dues.value)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
+    fun navigationRestoresAfterViewModelRecreation() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(original))
+        val handle = SavedStateHandle()
+        val first = DuesViewModel(persistence, handle)
+        try {
+            runCurrent()
+            first.detailOrigin = AppRoute.FRIENDS
+            first.selectedId = original.id
+            first.screen = AppRoute.DETAILS
+            val restoredHandle = SavedStateHandle(handle.keys().associateWith { handle.get<Any?>(it) })
+            first.viewModelScope.cancel()
+            val second = DuesViewModel(persistence, restoredHandle)
+            try {
+                runCurrent()
+                assertEquals(AppRoute.DETAILS, second.screen)
+                assertEquals(AppRoute.FRIENDS, second.detailOrigin)
+                assertEquals(original.id, second.selectedId)
+                assertTrue(second.ready.value)
+            } finally {
+                second.viewModelScope.cancel()
+            }
+        } finally {
+            first.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun missingRestoredRecordFallsBackToHome() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val handle = SavedStateHandle(mapOf("screen" to "DETAILS", "selectedId" to "missing"))
+        val model = DuesViewModel(FakePersistence(listOf(original)), handle)
+        try {
+            runCurrent()
+            assertEquals(AppRoute.HOME, model.screen)
         } finally {
             model.viewModelScope.cancel()
             Dispatchers.resetMain()
