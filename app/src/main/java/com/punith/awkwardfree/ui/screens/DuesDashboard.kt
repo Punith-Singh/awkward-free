@@ -68,12 +68,15 @@ import java.time.LocalDate
     val target = DashboardBalances(receivable, payable)
     val summary = balanceSummary(open, target, today)
     val displayed = remember { mutableStateOf(DashboardBalances.Zero) }
+    val barFill = remember { mutableFloatStateOf(0f) }
     // Keep animation state outside the lazy item so scrolling cannot restart it.
     LaunchedEffect(target, animateBalances) {
         if (!animateBalances) return@LaunchedEffect
         val start = displayed.value
+        val startFill = barFill.floatValue
+        val targetFill = if ((target.receivable + target.payable).signum() > 0) 1f else 0f
         if (start.receivable.compareTo(target.receivable) != 0 ||
-            start.payable.compareTo(target.payable) != 0
+            start.payable.compareTo(target.payable) != 0 || startFill != targetFill
         ) {
             animate(
                 initialValue = 0f,
@@ -81,10 +84,12 @@ import java.time.LocalDate
                 animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
             ) { fraction, _ ->
                 displayed.value = interpolateBalances(start, target, fraction)
+                barFill.floatValue = interpolateBarFill(startFill, targetFill, fraction)
             }
         }
         // Always finish at the exact stored decimal values.
         displayed.value = target
+        barFill.floatValue = targetFill
     }
     val visible = dues.filter { due ->
         val matches = query.isBlank() || due.name.contains(query.trim(), true) || due.reason.contains(query.trim(), true)
@@ -108,7 +113,7 @@ import java.time.LocalDate
             }
         }
         item(key = "balance-summary") {
-            AnimatedBalanceCard(displayed, target, summary)
+            AnimatedBalanceCard(displayed, barFill, target, summary)
         }
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,6 +200,7 @@ internal fun interpolateBalances(
 private val BalanceCoral = Color(0xFFFF9AA2)
 private val BalanceSecondary = Color(0xFFD6D0F2)
 private val BalanceNeutral = Color(0xFFE0DDF0)
+private val BalanceZero = Color(0xFFD0C8EE)
 
 internal fun receivableFraction(balances: DashboardBalances): Float {
     val total = balances.receivable + balances.payable
@@ -202,13 +208,8 @@ internal fun receivableFraction(balances: DashboardBalances): Float {
     return balances.receivable.divide(total, MathContext.DECIMAL64).toFloat().coerceIn(0f, 1f)
 }
 
-internal fun balanceBarReveal(displayed: DashboardBalances, target: DashboardBalances): Float {
-    val total = target.receivable + target.payable
-    val visibleTotal = displayed.receivable + displayed.payable
-    if (visibleTotal.signum() <= 0) return 0f
-    if (total.signum() <= 0) return 1f
-    return visibleTotal.divide(total, MathContext.DECIMAL64).toFloat().coerceIn(0f, 1f)
-}
+internal fun interpolateBarFill(from: Float, to: Float, fraction: Float): Float =
+    (from + (to - from) * fraction.coerceIn(0f, 1f)).coerceIn(0f, 1f)
 
 internal fun balanceSummary(open: List<Due>, balances: DashboardBalances, today: LocalDate): String {
     val active = open.filter { !it.settled && it.remaining().signum() > 0 }
@@ -256,6 +257,7 @@ private fun balanceDescription(target: DashboardBalances, summary: String): Stri
 @Composable
 private fun AnimatedBalanceCard(
     displayedState: State<DashboardBalances>,
+    barFill: State<Float>,
     target: DashboardBalances,
     summary: String,
 ) {
@@ -348,7 +350,7 @@ private fun AnimatedBalanceCard(
                 Text(summary, color = BalanceSecondary, fontSize = 13.sp, lineHeight = 18.sp)
             }
 
-            BalanceProportionBar(displayedState, target)
+            BalanceProportionBar(displayedState, barFill)
 
             if (stacked) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -409,14 +411,14 @@ private fun BalanceStatusChip(status: String, color: Color) {
 }
 
 @Composable
-private fun BalanceProportionBar(displayed: State<DashboardBalances>, target: DashboardBalances) {
+private fun BalanceProportionBar(displayed: State<DashboardBalances>, fill: State<Float>) {
     Box(
         Modifier.fillMaxWidth().height(8.dp)
             .clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = .14f))
             .drawBehind {
                 val current = displayed.value
-                val filledWidth = size.width * balanceBarReveal(current, target)
+                val filledWidth = size.width * fill.value
                 if (filledWidth > 0f) {
                     val incomingWidth = filledWidth * receivableFraction(current)
                     if (incomingWidth > 0f) {
@@ -445,7 +447,7 @@ private fun BalanceTile(
 ) {
     // Dim surfaces and decorative accents for zero while keeping text readable.
     val emphasis = if (zero) .55f else 1f
-    val amountColor = if (zero) BalanceNeutral else accent
+    val amountColor = if (zero) BalanceZero else accent
     Column(
         modifier.background(Color.White.copy(alpha = .09f * emphasis), RoundedCornerShape(16.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -462,7 +464,7 @@ private fun BalanceTile(
                 Icon(icon, contentDescription = null, tint = accent.copy(alpha = emphasis), modifier = Modifier.size(14.dp))
             }
             Text(
-                label, color = if (zero) BalanceNeutral else BalanceSecondary,
+                label, color = if (zero) BalanceZero else BalanceSecondary,
                 fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f),
             )
         }
@@ -478,7 +480,7 @@ private fun BalanceTile(
                 fontFeatureSettings = "tnum",
                 fontSize = 20.sp,
                 lineHeight = 24.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = if (zero) FontWeight.Medium else FontWeight.SemiBold,
             ),
         )
     }
