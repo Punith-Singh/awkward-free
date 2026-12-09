@@ -59,6 +59,7 @@ import com.punith.awkwardfree.model.*
 import com.punith.awkwardfree.ui.components.*
 import com.punith.awkwardfree.ui.screens.*
 import com.punith.awkwardfree.ui.theme.*
+import com.punith.awkwardfree.util.reportFailure
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun AwkwardApp(store: Store, localOwner: String, quickAddPending: Boolean = false, onQuickAddHandled: () -> Unit = {}, notificationTarget: NotificationTarget? = null, themeMode: String = "System", onThemeMode: (String) -> Unit = {}, onChooseLocalData: (() -> Unit)? = null, onNotificationHandled: () -> Unit = {}) {
@@ -161,9 +162,26 @@ import com.punith.awkwardfree.ui.theme.*
         }
     }
     fun navigate(target: AppRoute) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
-    fun back() { model.screen = when (model.screen) { AppRoute.DETAILS -> model.detailOrigin; AppRoute.NUDGE -> AppRoute.DETAILS; AppRoute.ADD -> if (model.editing && selected != null) AppRoute.DETAILS else model.addOrigin; AppRoute.SPLIT -> AppRoute.ADD; AppRoute.FRIEND_DETAILS -> AppRoute.FRIENDS; AppRoute.SPLIT_GROUP -> AppRoute.FRIENDS; AppRoute.SETTINGS -> if (model.returnToNudge && selected != null) AppRoute.NUDGE else AppRoute.HOME; else -> AppRoute.HOME }; model.duplicateOf = null; model.editing = false; model.returnToNudge = false }
+    fun back() {
+        if (model.screen == AppRoute.SPLIT) {
+            model.screen = AppRoute.ADD
+            return
+        }
+        model.screen = when (model.screen) {
+            AppRoute.DETAILS -> model.detailOrigin
+            AppRoute.NUDGE -> AppRoute.DETAILS
+            AppRoute.ADD -> if ((model.editing || model.duplicateOf != null) && selected != null) AppRoute.DETAILS else model.addOrigin
+            AppRoute.FRIEND_DETAILS, AppRoute.SPLIT_GROUP -> AppRoute.FRIENDS
+            AppRoute.SETTINGS -> if (model.returnToNudge && selected != null) AppRoute.NUDGE else AppRoute.HOME
+            else -> AppRoute.HOME
+        }
+        model.duplicateOf = null
+        model.editing = false
+        model.returnToNudge = false
+    }
     LaunchedEffect(quickAddPending) {
         if (quickAddPending) {
+            model.addOrigin = AppRoute.HOME
             navigate(AppRoute.ADD)
             onQuickAddHandled()
         }
@@ -299,6 +317,7 @@ import com.punith.awkwardfree.ui.theme.*
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
                 }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO, barClearance = barClearance) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) AppRoute.NUDGE else AppRoute.SETTINGS; model.returnToNudge = false }
+                AppRoute.DETAILS, AppRoute.NUDGE -> EmptyFallback { navigate(AppRoute.HOME) }
             }
         }
     }
