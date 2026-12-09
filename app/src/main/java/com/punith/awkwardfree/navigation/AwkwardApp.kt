@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.core.content.ContextCompat
@@ -63,7 +65,10 @@ import com.punith.awkwardfree.ui.theme.*
     val model: DuesViewModel = viewModel(key = "dues:$localOwner", factory = remember(store) {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = DuesViewModel(DueRepository(store)) as T
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+                require(modelClass == DuesViewModel::class.java)
+                return DuesViewModel(DueRepository(store), extras.createSavedStateHandle()) as T
+            }
         }
     })
     val dues by model.dues.collectAsState()
@@ -155,11 +160,11 @@ import com.punith.awkwardfree.ui.theme.*
             }
         }
     }
-    fun navigate(target: String) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
-    fun back() { model.screen = when (model.screen) { "details" -> model.detailOrigin; "nudge" -> "details"; "add" -> if (model.editing && selected != null) "details" else model.addOrigin; "split" -> "add"; "friendDetails" -> "friends"; "splitGroup" -> "friends"; "settings" -> if (model.returnToNudge && selected != null) "nudge" else "home"; else -> "home" }; model.duplicateOf = null; model.editing = false; model.returnToNudge = false }
+    fun navigate(target: AppRoute) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
+    fun back() { model.screen = when (model.screen) { AppRoute.DETAILS -> model.detailOrigin; AppRoute.NUDGE -> AppRoute.DETAILS; AppRoute.ADD -> if (model.editing && selected != null) AppRoute.DETAILS else model.addOrigin; AppRoute.SPLIT -> AppRoute.ADD; AppRoute.FRIEND_DETAILS -> AppRoute.FRIENDS; AppRoute.SPLIT_GROUP -> AppRoute.FRIENDS; AppRoute.SETTINGS -> if (model.returnToNudge && selected != null) AppRoute.NUDGE else AppRoute.HOME; else -> AppRoute.HOME }; model.duplicateOf = null; model.editing = false; model.returnToNudge = false }
     LaunchedEffect(quickAddPending) {
         if (quickAddPending) {
-            navigate("add")
+            navigate(AppRoute.ADD)
             onQuickAddHandled()
         }
     }
@@ -172,7 +177,7 @@ import com.punith.awkwardfree.ui.theme.*
                 model.editing = false
                 model.returnToNudge = false
                 model.selectedId = resolved.first
-                model.detailOrigin = "home"
+                model.detailOrigin = AppRoute.HOME
                 model.screen = resolved.second
             }
             onNotificationHandled()
@@ -184,9 +189,9 @@ import com.punith.awkwardfree.ui.theme.*
             snackbarHost.showSnackbar(it, duration = SnackbarDuration.Long)
         }
     }
-    BackHandler(enabled = model.screen != "home") { back() }
-    val visibleScreen = if (model.screen == "details" || model.screen == "nudge") model.detailOrigin else model.screen
-    val showBottomBar = visibleScreen in listOf("home", "friends", "settings")
+    BackHandler(enabled = model.screen != AppRoute.HOME) { back() }
+    val visibleScreen = if (model.screen == AppRoute.DETAILS || model.screen == AppRoute.NUDGE) model.detailOrigin else model.screen
+    val showBottomBar = visibleScreen in listOf(AppRoute.HOME, AppRoute.FRIENDS, AppRoute.SETTINGS)
     val layoutDirection = LocalLayoutDirection.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -198,7 +203,7 @@ import com.punith.awkwardfree.ui.theme.*
                     onSelect = { navigate(it) },
                     onAdd = {
                         model.addOrigin = visibleScreen
-                        navigate("add")
+                        navigate(AppRoute.ADD)
                     }
                 )
             }
@@ -214,46 +219,46 @@ import com.punith.awkwardfree.ui.theme.*
         )
         Box(Modifier.fillMaxSize().padding(screenPadding)) {
             when (visibleScreen) {
-                "home" -> DuesDashboard(
+                AppRoute.HOME -> DuesDashboard(
                     dues = dues,
-                    friends = { navigate("friends") },
+                    friends = { navigate(AppRoute.FRIENDS) },
                     add = {
-                        model.addOrigin = "home"
-                        navigate("add")
+                        model.addOrigin = AppRoute.HOME
+                        navigate(AppRoute.ADD)
                     },
                     details = { due ->
-                        model.detailOrigin = "home"
+                        model.detailOrigin = AppRoute.HOME
                         model.selectedId = due.id
-                        model.screen = "details"
+                        model.screen = AppRoute.DETAILS
                     },
                     nudge = { due ->
-                        model.detailOrigin = "home"
+                        model.detailOrigin = AppRoute.HOME
                         model.selectedId = due.id
-                        model.screen = "nudge"
+                        model.screen = AppRoute.NUDGE
                     },
-                    animateBalances = model.screen == "home",
+                    animateBalances = model.screen == AppRoute.HOME,
                     barClearance = barClearance,
                 )
-                "friends" -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = "friendDetails" }, { d -> model.detailOrigin = "friends"; model.selectedId = d.id; model.screen = "nudge" }, { id -> model.splitGroupId = id; model.screen = "splitGroup" }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, barClearance = barClearance)
-                "friendDetails" -> {
+                AppRoute.FRIENDS -> FriendsScreen(dues, upi, { d -> model.friendReferenceId = d.id; model.screen = AppRoute.FRIEND_DETAILS }, { d -> model.detailOrigin = AppRoute.FRIENDS; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, { id -> model.splitGroupId = id; model.screen = AppRoute.SPLIT_GROUP }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") }, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, barClearance = barClearance)
+                AppRoute.FRIEND_DETAILS -> {
                     val reference = dues.firstOrNull { it.id == model.friendReferenceId }
                     val number = reference?.let { normalizePhone(it.phone) }
                     val friendDues = if (reference == null) emptyList() else dues.filter { due ->
                         !due.settled && if (number == null) due.id == reference.id else normalizePhone(due.phone) == number && due.name.trim().equals(reference.name.trim(), ignoreCase = true)
                     }
-                    ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = "friends" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
+                    ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
-                "split" -> SplitDueScreen(dues, { back() }) { entries ->
+                AppRoute.SPLIT -> SplitDueScreen(dues, { back() }) { entries ->
                     if (model.update(entries + dues) {
                         scope.launch { snackbarHost.showSnackbar("Split added", duration = SnackbarDuration.Short) }
-                    }) navigate("home")
+                    }) navigate(AppRoute.HOME)
                 }
-                "splitGroup" -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
-                "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" }, { d -> model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
-                "settled" -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" })
-                "add" -> AddScreen(
+                AppRoute.SPLIT_GROUP -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.NUDGE })
+                AppRoute.DUES -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
+                AppRoute.SETTLED -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.SETTLED; model.selectedId = d.id; model.screen = AppRoute.DETAILS })
+                AppRoute.ADD -> AddScreen(
                     if (model.editing) selected else model.duplicateOf,
-                    { back() }, model.duplicateOf != null, { model.screen = "split" }
+                    { back() }, model.duplicateOf != null, { model.screen = AppRoute.SPLIT }
                 ) { due ->
                     val updated = if (model.editing) {
                         dues.map { if (it.id == due.id) due else it }
@@ -262,7 +267,7 @@ import com.punith.awkwardfree.ui.theme.*
                     }
                     val wasEditing = model.editing
                     val accepted = model.update(updated) {
-                        if (!wasEditing && model.screen == "home") {
+                        if (!wasEditing && model.screen == AppRoute.HOME) {
                             snackbarHost.currentSnackbarData?.dismiss()
                             scope.launch {
                                 val result = snackbarHost.showSnackbar(
@@ -270,10 +275,10 @@ import com.punith.awkwardfree.ui.theme.*
                                     actionLabel = "Open tab",
                                     duration = SnackbarDuration.Short,
                                 )
-                                if (result == SnackbarResult.ActionPerformed && model.screen == "home") {
+                                if (result == SnackbarResult.ActionPerformed && model.screen == AppRoute.HOME) {
                                     model.selectedId = due.id
-                                    model.detailOrigin = "home"
-                                    model.screen = "details"
+                                    model.detailOrigin = AppRoute.HOME
+                                    model.screen = AppRoute.DETAILS
                                 }
                             }
                         }
@@ -283,40 +288,40 @@ import com.punith.awkwardfree.ui.theme.*
                         model.editing = false
                         model.duplicateOf = null
                         if (wasEditing) {
-                            model.screen = "details"
+                            model.screen = AppRoute.DETAILS
                         } else {
-                            model.detailOrigin = "home"
-                            model.screen = "home"
+                            model.detailOrigin = AppRoute.HOME
+                            model.screen = AppRoute.HOME
                         }
                     }
                 }
-                "settings" -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
+                AppRoute.SETTINGS -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
-                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO, barClearance = barClearance) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) "nudge" else "settings"; model.returnToNudge = false }
+                }, { exportLauncher.launch("awkward-free-backup.json") }, { importLauncher.launch(arrayOf("application/json", "text/plain")) }, store.automaticSnapshotHealthy, quietHoursEnabled, { enabled -> quietHoursEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.quietHoursEnabled = enabled } } }, store, themeMode, onThemeMode, onChooseLocalData, model::enqueueIO, barClearance = barClearance) { newUpi, newName -> upi = newUpi; name = newName; model.enqueueIO { withContext(Dispatchers.IO) { store.upi = newUpi; store.displayName = newName } }; model.screen = if (model.returnToNudge && selected != null) AppRoute.NUDGE else AppRoute.SETTINGS; model.returnToNudge = false }
             }
         }
     }
-    if (model.screen == "details") {
+    if (model.screen == AppRoute.DETAILS) {
         ModalBottomSheet(
             onDismissRequest = { back() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
             Box(Modifier.fillMaxWidth()) {
-            if (selected != null) DetailScreen(selected, { back() }, { model.editing = true; model.screen = "add" }, { model.selectedId = selected.id; model.screen = "nudge" }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); model.selectedId = null; model.screen = "home" }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { model.duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", splitGroupId = ""); model.editing = false; model.screen = "add" }, reminderEnabled, {
+            if (selected != null) DetailScreen(selected, { back() }, { model.editing = true; model.screen = AppRoute.ADD }, { model.selectedId = selected.id; model.screen = AppRoute.NUDGE }, { val items = dues.map { if (it.id == selected.id) it.copy(settled = !it.settled, paidAmount = if (it.settled && it.remaining().signum() == 0) "0.00" else it.paidAmount) else it }; if (!selected.settled) updateWithUndo(items, "Tab settled") else update(items) }, { updateWithUndo(dues.filterNot { it.id == selected.id }, "Tab deleted"); model.selectedId = null; model.screen = AppRoute.HOME }, { payment -> val items = dues.map { if (it.id == selected.id) it.recordPayment(payment) else it }; if (payment.compareTo(selected.remaining()) == 0) updateWithUndo(items, "Tab settled") else update(items) }, { model.duplicateOf = selected.copy(id = java.util.UUID.randomUUID().toString(), date = java.time.LocalDate.now().toString(), settled = false, lastNudged = 0L, nudgeHistory = emptyList(), paidAmount = "0.00", repeatMonthly = false, recurrenceThrough = "", splitGroupId = ""); model.editing = false; model.screen = AppRoute.ADD }, reminderEnabled, {
                 scheduleFollowUp(context, localOwner, selected.id, selected.lastNudged)
                 scope.launch { snackbarHost.showSnackbar("Follow-up snoozed for 3 days") }
-            }) else EmptyFallback { model.screen = "home" }
+            }) else EmptyFallback { model.screen = AppRoute.HOME }
             SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
         }
     }
-    if (model.screen == "nudge") {
+    if (model.screen == AppRoute.NUDGE) {
         ModalBottomSheet(onDismissRequest = { back() }) {
             if (selected != null && !selected.owedByMe) {
                 NudgeScreen(
                     selected, upi, { back() },
-                    { model.returnToNudge = true; model.screen = "settings" },
+                    { model.returnToNudge = true; model.screen = AppRoute.SETTINGS },
                     reminderEnabled
                 ) { followUp ->
                     val opened = System.currentTimeMillis()
@@ -324,19 +329,19 @@ import com.punith.awkwardfree.ui.theme.*
                     if (followUp) {
                         scheduleFollowUp(context, localOwner, selected.id, opened)
                     }
-                    model.screen = "details"
+                    model.screen = AppRoute.DETAILS
                 }
             } else {
-                EmptyFallback { model.screen = "home" }
+                EmptyFallback { model.screen = AppRoute.HOME }
             }
         }
     }
-    model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = "home" } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }
+    model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = AppRoute.HOME } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }
 }
 @Composable
 internal fun BottomBar(
-    screen: String,
-    onSelect: (String) -> Unit,
+    screen: AppRoute,
+    onSelect: (AppRoute) -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -370,14 +375,14 @@ internal fun BottomBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            listOf("home" to "Dues", "friends" to "Friends", "add" to "Add", "settings" to "Settings").forEach { (route, label) ->
+            listOf(AppRoute.HOME to "Dues", AppRoute.FRIENDS to "Friends", AppRoute.ADD to "Add", AppRoute.SETTINGS to "Settings").forEach { (route, label) ->
                 val icon = when (route) {
-                    "home" -> Icons.Outlined.ReceiptLong
-                    "friends" -> Icons.Outlined.People
-                    "settings" -> Icons.Outlined.Settings
+                    AppRoute.HOME -> Icons.Outlined.ReceiptLong
+                    AppRoute.FRIENDS -> Icons.Outlined.People
+                    AppRoute.SETTINGS -> Icons.Outlined.Settings
                     else -> Icons.Outlined.Add
                 }
-                if (route == "add") {
+                if (route == AppRoute.ADD) {
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
                             .clickable(role = Role.Button, onClick = onAdd)
