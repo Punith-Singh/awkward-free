@@ -94,5 +94,37 @@ select("Create tab", "visual-preview/home-after-create.png")
 run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
 root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
 values = [value for node in root.iter("node") for value in (node.attrib.get("text", ""), node.attrib.get("content-desc", ""))]
-assert any("+₹500" in value for value in values), f"Expected ₹500 net balance after creating tab: {values}"
+assert any("Net balance plus ₹500." in value for value in values), f"Expected ₹500 net balance after creating tab: {values}"
+
+def verify_balance(expected, output):
+    run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
+    root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
+    descriptions = [node.attrib.get("content-desc", "") for node in root.iter("node")]
+    cards = [description for description in descriptions if description.startswith("Net balance ")]
+    assert len(cards) == 1 and expected in cards[0], f"Expected {expected}: {cards}"
+    with open(output, "wb") as file:
+        file.write(run("adb", "exec-out", "screencap", "-p"))
+
+def create_tab(direction, amount, name, reason):
+    select("Add a due")
+    select(direction)
+    enter_field(0, amount)
+    enter_field(1, name)
+    enter_field(2, reason)
+    select("Create tab")
+
+verify_balance("Net balance plus ₹500.", "visual-preview/balance-ahead.png")
+create_tab("I owe them", "300", "Rahul", "Travel")
+verify_balance("Net balance plus ₹200.", "visual-preview/balance-mixed.png")
+create_tab("I owe them", "700", "Priya", "Dinner")
+verify_balance("Net balance minus ₹500.", "visual-preview/balance-negative.png")
+create_tab("They owe me", "500", "Sam", "Lunch")
+verify_balance("Net balance ₹0.", "visual-preview/balance-even.png")
+# Check the adaptive layout with the same real records at large system font scale.
+try:
+    run("adb", "shell", "settings", "put", "system", "font_scale", "1.5")
+    time.sleep(4)
+    verify_balance("Net balance ₹0.", "visual-preview/balance-large-text.png")
+finally:
+    run("adb", "shell", "settings", "put", "system", "font_scale", "1.0")
 PY
