@@ -141,7 +141,7 @@ import com.punith.awkwardfree.ui.theme.*
         val previous = dues
         val current = materializeMonthly(items, java.time.LocalDate.now())
         val undo = DueUndo.between(previous, current)
-        model.update(current)
+        model.update(current) {
         if (undo != null) {
             snackbarHost.currentSnackbarData?.dismiss()
             scope.launch {
@@ -152,6 +152,7 @@ import com.punith.awkwardfree.ui.theme.*
                     else snackbarHost.showSnackbar("Couldn’t undo because a tab changed.")
                 }
             }
+        }
         }
     }
     fun navigate(target: String) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
@@ -178,7 +179,10 @@ import com.punith.awkwardfree.ui.theme.*
         }
     }
     LaunchedEffect(storageError) {
-        storageError?.let { snackbarHost.showSnackbar(it) }
+        storageError?.let {
+            snackbarHost.currentSnackbarData?.dismiss()
+            snackbarHost.showSnackbar(it, duration = SnackbarDuration.Long)
+        }
     }
     BackHandler(enabled = model.screen != "home") { back() }
     val visibleScreen = if (model.screen == "details" || model.screen == "nudge") model.detailOrigin else model.screen
@@ -240,9 +244,9 @@ import com.punith.awkwardfree.ui.theme.*
                     ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = "friends" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "friendDetails"; model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
                 "split" -> SplitDueScreen(dues, { back() }) { entries ->
-                    update(entries + dues)
-                    navigate("home")
-                    scope.launch { snackbarHost.showSnackbar("Split added", duration = SnackbarDuration.Short) }
+                    if (model.update(entries + dues) {
+                        scope.launch { snackbarHost.showSnackbar("Split added", duration = SnackbarDuration.Short) }
+                    }) navigate("home")
                 }
                 "splitGroup" -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = "friends" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "details" }, { d -> model.detailOrigin = "splitGroup"; model.selectedId = d.id; model.screen = "nudge" })
                 "dues" -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.selectedId = d.id; model.screen = "details" }, { d -> model.selectedId = d.id; model.screen = "nudge" }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
@@ -257,27 +261,32 @@ import com.punith.awkwardfree.ui.theme.*
                         listOf(due) + dues
                     }
                     val wasEditing = model.editing
-                    update(updated)
-                    model.selectedId = due.id
-                    model.editing = false
-                    model.duplicateOf = null
-                    if (wasEditing) {
-                        model.screen = "details"
-                    } else {
-                        model.detailOrigin = "home"
-                        model.screen = "home"
-                        snackbarHost.currentSnackbarData?.dismiss()
-                        scope.launch {
-                            val result = snackbarHost.showSnackbar(
-                                "Tab added",
-                                actionLabel = "Open tab",
-                                duration = SnackbarDuration.Short,
-                            )
-                            if (result == SnackbarResult.ActionPerformed && model.screen == "home") {
-                                model.selectedId = due.id
-                                model.detailOrigin = "home"
-                                model.screen = "details"
+                    val accepted = model.update(updated) {
+                        if (!wasEditing && model.screen == "home") {
+                            snackbarHost.currentSnackbarData?.dismiss()
+                            scope.launch {
+                                val result = snackbarHost.showSnackbar(
+                                    "Tab added",
+                                    actionLabel = "Open tab",
+                                    duration = SnackbarDuration.Short,
+                                )
+                                if (result == SnackbarResult.ActionPerformed && model.screen == "home") {
+                                    model.selectedId = due.id
+                                    model.detailOrigin = "home"
+                                    model.screen = "details"
+                                }
                             }
+                        }
+                    }
+                    if (accepted) {
+                        model.selectedId = due.id
+                        model.editing = false
+                        model.duplicateOf = null
+                        if (wasEditing) {
+                            model.screen = "details"
+                        } else {
+                            model.detailOrigin = "home"
+                            model.screen = "home"
                         }
                     }
                 }
