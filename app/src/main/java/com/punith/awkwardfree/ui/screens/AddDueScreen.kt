@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.app.Activity
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -101,7 +103,7 @@ internal fun AddScreen(
                         }
                     }
                 } ?: run { contactMessage = "Couldn't read this contact. Enter the details manually." }
-            } catch (_: Exception) {
+            } catch (failure: Exception) { reportFailure("Read contact", failure);
                 contactMessage = "Couldn't read this contact. Enter the details manually."
             }
         }
@@ -218,7 +220,7 @@ internal fun AddScreen(
                     IconButton(onClick = {
                         try {
                             contactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                        } catch (_: ActivityNotFoundException) {
+                        } catch (failure: ActivityNotFoundException) { reportFailure("Launch contact picker", failure);
                             contactMessage = "Contact picker is unavailable. Enter the details manually."
                         }
                     }) {
@@ -354,7 +356,7 @@ internal fun AddScreen(
                         }
                         try {
                             voiceLauncher.launch(intent)
-                        } catch (_: ActivityNotFoundException) {
+                        } catch (failure: ActivityNotFoundException) { reportFailure("Launch voice entry", failure);
                             voiceMessage = "Speech recognition isn't available. Enter details manually."
                         }
                     })
