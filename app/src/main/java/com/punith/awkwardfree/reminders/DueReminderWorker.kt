@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.reminders
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,7 +77,7 @@ class DueReminderWorker(context: Context, params: WorkerParameters) : Worker(con
             builder.addAction(0, "Review payment", reviewIntent(false, 1003))
         }
         val notification = builder.build()
-        try { NotificationManagerCompat.from(applicationContext).notify(1001, notification) } catch (_: SecurityException) { }
+        try { NotificationManagerCompat.from(applicationContext).notify(1001, notification) } catch (failure: SecurityException) { reportFailure("Post due reminder", failure); }
         return Result.success()
     }
 }
