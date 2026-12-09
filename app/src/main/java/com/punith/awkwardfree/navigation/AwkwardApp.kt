@@ -142,17 +142,17 @@ import com.punith.awkwardfree.ui.theme.*
         val current = materializeMonthly(items, java.time.LocalDate.now())
         val undo = DueUndo.between(previous, current)
         model.update(current) {
-        if (undo != null) {
-            snackbarHost.currentSnackbarData?.dismiss()
-            scope.launch {
-                val result = snackbarHost.showSnackbar(label, actionLabel = "Undo", duration = SnackbarDuration.Long)
-                if (result == SnackbarResult.ActionPerformed) {
-                    val restored = undo.restore(model.dues.value)
-                    if (restored != null) update(restored)
-                    else snackbarHost.showSnackbar("Couldn’t undo because a tab changed.")
+            if (undo != null) {
+                snackbarHost.currentSnackbarData?.dismiss()
+                scope.launch {
+                    val result = snackbarHost.showSnackbar(label, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        val restored = undo.restore(model.dues.value)
+                        if (restored != null) update(restored)
+                        else snackbarHost.showSnackbar("Couldn’t undo because a tab changed.")
+                    }
                 }
             }
-        }
         }
     }
     fun navigate(target: String) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
