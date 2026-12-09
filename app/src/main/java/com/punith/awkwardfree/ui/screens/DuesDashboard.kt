@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,15 +20,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.util.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.ui.components.*
 import com.punith.awkwardfree.ui.theme.*
@@ -204,42 +207,86 @@ private fun AnimatedBalanceCard(displayedState: State<DashboardBalances>, target
         return sign + "₹" + formatter.format(rupees.abs())
     }
     val secondary = Color(0xFFD6D0F2)
+    val shape = RoundedCornerShape(22.dp)
+    val background = remember {
+        Brush.linearGradient(listOf(Color(0xFF30265D), Deep, Color(0xFF211B46)))
+    }
     Column(
-        Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(20.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth()
+            .background(background, shape)
+            .border(1.dp, Color.White.copy(alpha = .08f), shape)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Net balance", color = secondary, fontSize = 13.sp)
-        BalanceCounter(shown(displayed.net, target.net, signed = true), signedBalance(target.net), Color.White, 34.sp)
-        Text(
-            when (target.net.signum()) {
-                1 -> "More to receive"
-                -1 -> "More to pay"
-                else -> "Balanced"
-            },
-            color = secondary,
-            fontSize = 12.sp,
-        )
-        HorizontalDivider(color = Color.White.copy(alpha = .16f))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("You’re owed", color = secondary, fontSize = 12.sp)
-                BalanceCounter(
-                    shown(displayed.receivable, target.receivable),
-                    money(target.receivable.toPlainString()),
-                    Lime,
-                    18.sp,
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Net balance", color = secondary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            BalanceCounter(
+                shown(displayed.net, target.net, signed = true),
+                signedBalance(target.net),
+                Color.White,
+                36.sp,
+            )
+            val status = when (target.net.signum()) {
+                1 -> "Net amount to receive"
+                -1 -> "Net amount to pay"
+                else -> "Balances are even"
             }
-            Column(Modifier.weight(1f)) {
-                Text("You owe", color = secondary, fontSize = 12.sp)
-                BalanceCounter(
-                    shown(displayed.payable, target.payable),
-                    money(target.payable.toPlainString()),
-                    Color.White,
-                    18.sp,
-                )
-            }
+            Text(status, color = secondary, fontSize = 12.sp, lineHeight = 16.sp)
         }
+
+        HorizontalDivider(color = Color.White.copy(alpha = .14f))
+
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BalanceBreakdown(
+                label = "You’re owed",
+                icon = Icons.Outlined.CallReceived,
+                visibleAmount = shown(displayed.receivable, target.receivable),
+                actualAmount = money(target.receivable.toPlainString()),
+                amountColor = Lime,
+                modifier = Modifier.weight(1f),
+            )
+            VerticalDivider(
+                modifier = Modifier.fillMaxHeight(),
+                color = Color.White.copy(alpha = .14f),
+            )
+            BalanceBreakdown(
+                label = "You owe",
+                icon = Icons.Outlined.CallMade,
+                visibleAmount = shown(displayed.payable, target.payable),
+                actualAmount = money(target.payable.toPlainString()),
+                amountColor = Color.White,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BalanceBreakdown(
+    label: String,
+    icon: ImageVector,
+    visibleAmount: String,
+    actualAmount: String,
+    amountColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = amountColor,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(label, color = Color(0xFFD6D0F2), fontSize = 12.sp, lineHeight = 16.sp)
+        }
+        BalanceCounter(visibleAmount, actualAmount, amountColor, 20.sp)
     }
 }
 
@@ -257,6 +304,7 @@ private fun BalanceCounter(
         style = MaterialTheme.typography.titleLarge.copy(
             fontFeatureSettings = "tnum",
             fontSize = fontSize,
+            lineHeight = fontSize * 1.20f,
             fontWeight = FontWeight.SemiBold,
         ),
         color = color,
