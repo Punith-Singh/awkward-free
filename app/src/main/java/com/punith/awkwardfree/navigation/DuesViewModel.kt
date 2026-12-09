@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.logging.Logger
+import com.punith.awkwardfree.util.reportFailure
 import kotlinx.coroutines.CancellationException
 
 internal class DuesViewModel(
@@ -87,7 +87,6 @@ internal class DuesViewModel(
         }
         duplicateOf = null
     }
-    private val logger = Logger.getLogger("AwkwardFree.Dues")
     private var revision = 0L
     private var generation = 0L
     private var restoring = false
@@ -113,11 +112,6 @@ internal class DuesViewModel(
             }
         }
         refresh()
-    }
-
-    private fun reportFailure(operation: String, failure: Exception) {
-        // Do not log names, phone numbers, amounts, or exception messages containing records.
-        logger.warning("$operation failed (${failure.javaClass.simpleName})")
     }
 
     fun refresh() {
