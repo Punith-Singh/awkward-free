@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.util.reportFailure
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -174,7 +176,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                         context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                         onGroupOpened(group.map { it.id }.toSet())
                         pendingGroup = null
-                    } catch (_: Exception) { groupError = "Couldn't open WhatsApp. Try again." }
+                    } catch (failure: Exception) { reportFailure("Open group reminder", failure); groupError = "Couldn't open WhatsApp. Try again." }
                 }) { Text("Open WhatsApp") }
             },
             dismissButton = { TextButton(onClick = { pendingGroup = null }) { Text("Cancel") } }
