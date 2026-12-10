@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import android.app.DatePickerDialog
@@ -158,20 +161,20 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (step == 0) {
-                Text("Expense details", fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
-                Text("Who paid?", fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.loc_split_expense_details), fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.loc_split_who_paid), fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 SplitChoice(listOf("I paid", "A friend paid"), if (paidByMe) "I paid" else "A friend paid") {
                     paidByMe = it == "I paid"
                     if (!paidByMe) includeMe = true
                     error = ""
                 }
                 if (!paidByMe) {
-                    Text("Only your share owed to the payer will be recorded.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    Text(stringResource(R.string.loc_split_only_your_share_owed_to_the_payer_will_be_recorded), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it; error = "" },
-                    label = { Text("Bill total") },
+                    label = { Text(stringResource(R.string.loc_split_bill_total)) },
                     prefix = { Text("₹ ") },
                     textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -181,7 +184,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                 )
                 OutlinedTextField(
                     value = reason, onValueChange = { reason = it; error = "" },
-                    label = { Text("What for?") }, placeholder = { Text("e.g. Weekend trip") },
+                    label = { Text(stringResource(R.string.loc_split_what_for)) }, placeholder = { Text(stringResource(R.string.loc_split_e_g_weekend_trip)) },
                     shape = RoundedCornerShape(14.dp), singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedButton(
@@ -200,13 +203,13 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                     Icon(Icons.Outlined.ChevronRight, null)
                 }
             } else {
-                Text("People & shares", fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.loc_split_people_shares), fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .45f), RoundedCornerShape(12.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Bill total", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(stringResource(R.string.loc_split_bill_total), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         Text(money(amount), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -215,11 +218,11 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                         Text(recorded?.let { money(it.toPlainString()) } ?: "—", color = if (paidByMe) scheme.primary else scheme.error, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Text("Split method", fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.loc_split_split_method), fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 SplitChoice(listOf("Equal", "Amount", "Percent"), mode) { mode = it; error = "" }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeMe, onCheckedChange = { includeMe = it; error = "" }, enabled = paidByMe)
-                    Text("Include my share", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.loc_split_include_my_share), modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
                 }
                 if (includeMe && myExactShare != null) {
                     Text("Your share · " + money(myExactShare.toPlainString()), color = scheme.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp)
@@ -249,7 +252,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                             } catch (failure: ActivityNotFoundException) { reportFailure("Launch split contact picker", failure);
                                                 error = "Contact picker unavailable. Enter the details manually."
                                             }
-                                        }) { Icon(Icons.Outlined.Contacts, "Choose contact") }
+                                        }) { Icon(Icons.Outlined.Contacts, stringResource(R.string.loc_split_choose_contact)) }
                                     },
                                 )
                                 if (people.size > if (includeMe) 1 else 2) {
@@ -257,7 +260,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                         people.removeAt(index)
                                         payerIndex = 0
                                         phoneEditor = -1
-                                    }) { Icon(Icons.Outlined.Close, "Remove friend") }
+                                    }) { Icon(Icons.Outlined.Close, stringResource(R.string.loc_split_remove_friend)) }
                                 }
                             }
                             Row(
@@ -269,17 +272,17 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                 }
                                 if (!paidByMe) {
                                     RadioButton(selected = payerIndex == index, onClick = { payerIndex = index })
-                                    Text("Payer", fontSize = 13.sp)
+                                    Text(stringResource(R.string.loc_split_payer), fontSize = 13.sp)
                                 }
                             }
                             if (phoneEditor == index) {
                                 OutlinedTextField(
                                     value = person.phone, onValueChange = { people[index] = person.copy(phone = it); error = "" },
-                                    label = { Text("WhatsApp number (optional)") },
+                                    label = { Text(stringResource(R.string.loc_split_whatsapp_number_optional)) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                     singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
                                 )
-                                Text("Indian mobiles default to +91.", style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.loc_split_indian_mobiles_default_to_91), style = MaterialTheme.typography.bodySmall)
                             }
                             savedContactSuggestions(existingDues, person.name, person.phone).forEach { saved ->
                                 TextButton(onClick = { people[index] = person.copy(name = saved.name, phone = saved.phone) }) {
@@ -291,7 +294,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                     Modifier.fillMaxWidth().background(scheme.primaryContainer.copy(alpha = .45f), RoundedCornerShape(10.dp)).padding(10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text("Exact share", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                                    Text(stringResource(R.string.loc_split_exact_share), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                                     Text(money(share.toPlainString()), color = scheme.onSurface, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -311,7 +314,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                     TextButton(onClick = { people.add(SplitPerson()) }) {
                         Icon(Icons.Outlined.Add, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Add friend")
+                        Text(stringResource(R.string.loc_split_add_friend))
                     }
                 }
             }
@@ -379,7 +382,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Review split", fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.loc_split_review_split), fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (paidByMe) "A separate tab will be created for each friend." else "One tab will record your share owed to the payer.",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
