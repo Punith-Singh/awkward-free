@@ -1,6 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import com.punith.awkwardfree.util.reportFailure
@@ -218,7 +220,7 @@ internal fun SettingsScreen(
         ) {
             Text(stringResource(R.string.loc_settings_awkward_free), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (version.isNotBlank()) {
-                Text("Version $version", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                Text(stringResource(R.string.settings_version, version), color = scheme.onSurfaceVariant, fontSize = 12.sp)
             }
             Text(stringResource(R.string.loc_settings_made_for_friends), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         }
@@ -276,7 +278,7 @@ internal fun SettingsScreen(
                     editingProfile = false
                 },
                 enabled = changed && !upiInvalid,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
             ) { Text(stringResource(R.string.loc_settings_save_changes)) }
         }
@@ -394,7 +396,7 @@ private fun SettingsSheet(
                 .imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(title, modifier = Modifier.semantics { heading() }, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             content()
         }
     }
