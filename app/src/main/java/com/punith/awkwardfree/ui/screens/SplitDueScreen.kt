@@ -36,6 +36,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.model.splitShares
+import com.punith.awkwardfree.model.SplitFormSnapshot
+import com.punith.awkwardfree.model.splitEntryId
+import com.punith.awkwardfree.ui.components.DiscardChangesDialog
 import java.util.UUID
 import com.punith.awkwardfree.model.normalizePhone
 import java.util.Locale
@@ -48,8 +51,10 @@ import java.time.LocalDate
 private data class SplitPerson(val name: String = "", val phone: String = "", val share: String = "")
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun SplitDueScreen(existingDues: List<Due>, back: () -> Unit, save: (List<Due>) -> Unit) {
+@Composable internal fun SplitDueScreen(existingDues: List<Due>, back: () -> Unit, saving: Boolean = false, saveError: String? = null, save: (List<Due>) -> Unit) {
     val context = LocalContext.current
+    val draftGroupId = rememberSaveable { UUID.randomUUID().toString() }
+    val initialDate = rememberSaveable { LocalDate.now().toString() }
     val people = rememberSaveable(saver = listSaver<SnapshotStateList<SplitPerson>, String>(
         save = { list -> list.flatMap { listOf(it.name, it.phone, it.share) } },
         restore = { values -> mutableStateListOf<SplitPerson>().apply {
@@ -64,7 +69,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
     var payerIndex by rememberSaveable { mutableIntStateOf(0) }
     var contactIndex by rememberSaveable { mutableIntStateOf(-1) }
     var reason by rememberSaveable { mutableStateOf("") }
-    var dueDateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var dueDateText by rememberSaveable { mutableStateOf(initialDate) }
     val dueDate = LocalDate.parse(dueDateText)
     var error by rememberSaveable { mutableStateOf("") }
     var preview by remember { mutableStateOf<List<Due>?>(null) }
@@ -96,20 +101,33 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
     } else {
         null
     }
-    androidx.activity.compose.BackHandler(enabled = step > 0) {
-        step = 0
-        error = ""
+    val initial = SplitFormSnapshot("", "", initialDate, "Equal", false, "", true, 0, List(2) { Triple("", "", "") })
+    val current = SplitFormSnapshot(
+        amount, reason, dueDateText, mode, includeMe, myShare, paidByMe, payerIndex,
+        people.map { Triple(it.name, it.phone, it.share) },
+    )
+    val dirty = current != initial
+    var discard by rememberSaveable { mutableStateOf(false) }
+    fun requestBack() {
+        if (saving) return
+        if (preview != null) {
+            preview = null
+        } else if (step > 0) {
+            step = 0
+            error = ""
+        } else if (dirty) {
+            discard = true
+        } else {
+            back()
+        }
+    }
+    androidx.activity.compose.BackHandler { requestBack() }
+    if (discard) {
+        DiscardChangesDialog(onKeep = { discard = false }, onDiscard = { discard = false; back() })
     }
     Column(Modifier.fillMaxSize().background(scheme.surface).imePadding()) {
         Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-            BackHeader("Split expense") {
-                if (step > 0) {
-                    step = 0
-                    error = ""
-                } else {
-                    back()
-                }
-            }
+            BackHeader("Split expense") { requestBack() }
         }
         HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
         Row(
@@ -293,6 +311,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (error.isNotEmpty()) Text(error, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+            if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
                 onClick = {
                     if (step == 0) {
@@ -320,12 +339,12 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                             val shares = result.getOrNull()
                             if (shares == null) error = result.exceptionOrNull()?.message ?: "Check the shares and total."
                             else {
-                                val groupId = UUID.randomUUID().toString()
+                                val groupId = draftGroupId
                                 val friendShares = if (includeMe) shares.drop(1) else shares
-                                preview = if (paidByMe) participants.zip(friendShares).map { (person, share) -> Due(name = person.name, phone = normalizePhone(person.phone) ?: "", amount = share.toPlainString(), reason = reason.trim(), date = dueDate.toString(), splitGroupId = groupId) }
+                                preview = if (paidByMe) participants.zip(friendShares).mapIndexed { index, (person, share) -> Due(id = splitEntryId(groupId, index), name = person.name, phone = normalizePhone(person.phone) ?: "", amount = share.toPlainString(), reason = reason.trim(), date = dueDate.toString(), splitGroupId = groupId) }
                                 else {
                                     val payer = participants[payerIndex.coerceIn(participants.indices)]
-                                    listOf(Due(name = payer.name, phone = normalizePhone(payer.phone) ?: "", amount = shares.first().toPlainString(), reason = reason.trim(), date = dueDate.toString(), splitGroupId = groupId, owedByMe = true))
+                                    listOf(Due(id = splitEntryId(groupId, 0), name = payer.name, phone = normalizePhone(payer.phone) ?: "", amount = shares.first().toPlainString(), reason = reason.trim(), date = dueDate.toString(), splitGroupId = groupId, owedByMe = true))
                                 }
                             }
                         }
@@ -341,7 +360,7 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
     }
     preview?.let { entries ->
         ModalBottomSheet(
-            onDismissRequest = { preview = null },
+            onDismissRequest = { if (!saving) preview = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = scheme.surface,
         ) {
@@ -367,10 +386,12 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                     }
                 }
                 Button(
-                    onClick = { preview = null; save(entries) },
+                    enabled = !saving,
+                    onClick = { if (!saving) save(entries) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
-                ) { Text("Create tabs") }
+                ) { Text(if (saving) "Saving…" else "Create tabs") }
+                if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
             }
         }
