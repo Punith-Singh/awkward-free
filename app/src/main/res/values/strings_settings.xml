@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_settings_settings">Settings</string>
+    <string name="loc_settings_some_records_could_not_be_read">Some records could not be read</string>
+    <string name="loc_settings_readable_dues_are_still_available_export_the_preserved_">Readable dues are still available. Export the preserved original records before attempting recovery.</string>
+    <string name="loc_settings_export_original_records">Export original records</string>
+    <string name="loc_settings_automatic_backup_may_be_out_of_date_export_a_new_backup">Automatic backup may be out of date. Export a new backup.</string>
+    <string name="loc_settings_awkward_free">Awkward-Free</string>
+    <string name="loc_settings_made_for_friends">Made for friends.</string>
+    <string name="loc_settings_appearance">Appearance</string>
+    <string name="loc_settings_follow_device_appearance">Follow device appearance</string>
+    <string name="loc_settings_cancel">Cancel</string>
+    <string name="loc_settings_your_name_and_upi_id_appear_in_payment_links_and_remind">Your name and UPI ID appear in payment links and reminder messages.</string>
+    <string name="loc_settings_enter_a_valid_upi_id_like_name_bank">Enter a valid UPI ID, like name@bank.</string>
+    <string name="loc_settings_save_changes">Save changes</string>
+    <string name="loc_settings_android_may_delay_delivery_overdue_payments_remain_unti">Android may delay delivery. Overdue payments remain until settled.</string>
+    <string name="loc_settings_privacy_storage">Privacy &amp; storage</string>
+    <string name="loc_settings_dues_are_stored_on_this_device_no_account_is_required_a">Dues are stored on this device. No account is required. Android may back up app data when encrypted device backup is enabled; backups may be delayed. Manual backup files contain names, phone numbers, dues and your UPI ID. Keep them private. Confirm payments yourself.</string>
+    <string name="loc_settings_done">Done</string>
+    <string name="loc_settings_edit">Edit</string>
+</resources>
