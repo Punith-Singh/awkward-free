@@ -1,6 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import androidx.activity.compose.BackHandler
@@ -42,13 +44,11 @@ import kotlin.math.abs
 private data class IntroPage(val eyebrow: String, val title: String, val description: String)
 
 @Composable internal fun OnboardingScreen(onFinish: () -> Unit) {
-    val pages = remember {
-        listOf(
-            IntroPage("01 / YOUR BALANCE", "Money made\nsimple.", "Know what you owe and what you’re owed. Keep every shared expense in one clear place."),
-            IntroPage("02 / SHARED EXPENSES", "Split without\nthe stress.", "Divide expenses, track individual shares and settle up at your own pace."),
-            IntroPage("03 / SMART REMINDERS", "Stay on top of\nyour tabs.", "Set reminders for money to pay or collect. Send a friendly nudge whenever you need to.")
-        )
-    }
+    val pages = listOf(
+        IntroPage(stringResource(R.string.intro_eyebrow_balance), stringResource(R.string.intro_balance_title), stringResource(R.string.intro_balance_desc)),
+        IntroPage(stringResource(R.string.intro_eyebrow_split), stringResource(R.string.intro_split_title), stringResource(R.string.intro_split_desc)),
+        IntroPage(stringResource(R.string.intro_eyebrow_reminders), stringResource(R.string.intro_reminders_title), stringResource(R.string.intro_reminders_desc)),
+    )
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val page = pager.currentPage
@@ -94,7 +94,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
                     }) {
                     Text(current.eyebrow, color = scheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Spacer(Modifier.height(10.dp))
-                    Text(current.title, color = scheme.onSurface, fontSize = 34.sp, lineHeight = 39.sp,
+                    Text(current.title, modifier = Modifier.semantics { heading() }, color = scheme.onSurface, fontSize = 34.sp, lineHeight = 39.sp,
                         letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     Text(current.description, color = scheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 23.sp)
