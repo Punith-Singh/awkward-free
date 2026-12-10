@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,6 +76,11 @@ import com.punith.awkwardfree.util.reportFailure
     val dues by model.dues.collectAsState()
     val ready by model.ready.collectAsState()
     val storageError by model.error.collectAsState()
+    val formStateHolder = rememberSaveableStateHolder()
+    LaunchedEffect(model.screen) {
+        if (model.screen != AppRoute.ADD) formStateHolder.removeState("add-form")
+        if (model.screen != AppRoute.SPLIT) formStateHolder.removeState("split-form")
+    }
     if (!ready) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (storageError == null) CircularProgressIndicator()
@@ -285,18 +291,22 @@ import com.punith.awkwardfree.util.reportFailure
                     }
                     ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
-                AppRoute.SPLIT -> SplitDueScreen(
-                    dues, { back() }, saving = model.formBusy, saveError = model.formError,
-                ) { entries -> model.submitForm(entries) }
+                AppRoute.SPLIT -> formStateHolder.SaveableStateProvider("split-form") {
+                    SplitDueScreen(
+                        dues, { back() }, saving = model.formBusy, saveError = model.formError,
+                    ) { entries -> model.submitForm(entries) }
+                }
                 AppRoute.SPLIT_GROUP -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.NUDGE })
                 AppRoute.DUES -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 AppRoute.SETTLED -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.SETTLED; model.selectedId = d.id; model.screen = AppRoute.DETAILS })
-                AppRoute.ADD -> AddScreen(
-                    if (model.editing) selected else model.duplicateOf,
-                    { back() }, model.duplicateOf != null,
-                    { model.clearFormFeedback(); model.screen = AppRoute.SPLIT },
-                    saving = model.formBusy, saveError = model.formError,
-                ) { due -> model.submitForm(listOf(due), model.editing) }
+                AppRoute.ADD -> formStateHolder.SaveableStateProvider("add-form") {
+                    AddScreen(
+                        if (model.editing) selected else model.duplicateOf,
+                        { back() }, model.duplicateOf != null,
+                        { model.clearFormFeedback(); model.screen = AppRoute.SPLIT },
+                        saving = model.formBusy, saveError = model.formError,
+                    ) { due -> model.submitForm(listOf(due), model.editing) }
+                }
                 AppRoute.SETTINGS -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
