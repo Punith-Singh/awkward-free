@@ -1,6 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import androidx.compose.foundation.background
@@ -67,14 +69,14 @@ import com.punith.awkwardfree.util.*
                 trackColor = Color.White.copy(alpha = .16f),
             )
             Text(if (d.settled) "Marked settled" else "Paid ${money(paid.toPlainString())} of ${money(d.amount)}", color = Color(0xFFE4DFFF), fontSize = 12.sp)
-            Text("Due ${dateLabel(d.date)}", color = Color(0xFFE4DFFF), fontSize = 12.sp)
+            Text(stringResource(R.string.detail_due_date, dateLabel(d.date)), color = Color(0xFFE4DFFF), fontSize = 12.sp)
             if (d.repeatMonthly) Text(stringResource(R.string.loc_detail_repeats_monthly_edit_this_tab_to_stop), color = Color(0xFFE4DFFF), fontSize = 12.sp)
         }
         Column(
             Modifier.fillMaxWidth().softCard(RoundedCornerShape(16.dp)).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.loc_detail_payment_summary), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(stringResource(R.string.loc_detail_payment_summary), modifier = Modifier.semantics { heading() }, color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             PaymentSummaryRow("Original amount", money(d.amount))
             PaymentSummaryRow("Recorded payments", money(paid.toPlainString()))
             HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
@@ -101,7 +103,7 @@ import com.punith.awkwardfree.util.*
         if (!d.owedByMe && d.lastNudged > 0) {
             val history = if (d.nudgeHistory.isEmpty()) listOf(d.lastNudged) else d.nudgeHistory
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.loc_detail_reminder_activity), color = scheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(stringResource(R.string.loc_detail_reminder_activity), modifier = Modifier.semantics { heading() }, color = scheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text("WhatsApp opened ${history.size} ${if (history.size == 1) "time" else "times"} (up to the last 100).", color = scheme.onSurface, fontSize = 13.sp)
                 history.asReversed().take(5).forEach { Text(nudgeLabel(it), color = Muted, fontSize = 12.sp) }
                 if (!d.settled) {
@@ -122,7 +124,7 @@ import com.punith.awkwardfree.util.*
         Text(if (d.owedByMe) "Record payments you have made and mark the tab settled when paid." else "Once you’ve confirmed the payment, mark this tab as settled.", color = Muted, fontSize = 12.sp)
     }
     if (showCelebration) SettlementCelebration(d.name) { showCelebration = false }
-    if (showPayment) AlertDialog(onDismissRequest = { showPayment = false }, title = { Text(stringResource(R.string.loc_detail_record_a_payment)) }, text = { Column { Text("Remaining: ${money(d.remaining().toPlainString())}"); Spacer(Modifier.height(12.dp)); Input(payment, { payment = it; paymentError = "" }, if (d.owedByMe) "Amount paid (₹)" else "Amount received (₹)", "0", KeyboardType.Decimal); if (paymentError.isNotEmpty()) Text(paymentError, color = MaterialTheme.colorScheme.error) } }, confirmButton = { TextButton(onClick = { val value = payment.toBigDecimalOrNull(); if (value == null || value <= BigDecimal.ZERO || value.scale() > 2 || value > d.remaining()) paymentError = "Enter an amount up to the remaining balance, with at most 2 decimals." else { val settles = value.compareTo(d.remaining()) == 0; recordPayment(value); showPayment = false; payment = ""; if (settles) showCelebration = true } }) { Text(stringResource(R.string.loc_detail_record)) } }, dismissButton = { TextButton(onClick = { showPayment = false }) { Text(stringResource(R.string.loc_detail_cancel)) } })
+    if (showPayment) AlertDialog(onDismissRequest = { showPayment = false }, title = { Text(stringResource(R.string.loc_detail_record_a_payment)) }, text = { Column { Text(stringResource(R.string.detail_remaining, money(d.remaining().toPlainString()))); Spacer(Modifier.height(12.dp)); Input(payment, { payment = it; paymentError = "" }, if (d.owedByMe) "Amount paid (₹)" else "Amount received (₹)", "0", KeyboardType.Decimal); if (paymentError.isNotEmpty()) Text(paymentError, color = MaterialTheme.colorScheme.error) } }, confirmButton = { TextButton(onClick = { val value = payment.toBigDecimalOrNull(); if (value == null || value <= BigDecimal.ZERO || value.scale() > 2 || value > d.remaining()) paymentError = "Enter an amount up to the remaining balance, with at most 2 decimals." else { val settles = value.compareTo(d.remaining()) == 0; recordPayment(value); showPayment = false; payment = ""; if (settles) showCelebration = true } }) { Text(stringResource(R.string.loc_detail_record)) } }, dismissButton = { TextButton(onClick = { showPayment = false }) { Text(stringResource(R.string.loc_detail_cancel)) } })
     if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, title = { Text(stringResource(R.string.loc_detail_reopen_this_tab)) }, text = { Text(stringResource(R.string.loc_detail_this_resets_the_recorded_payment_total_to_zero_so_the_f)) }, confirmButton = { TextButton(onClick = { confirmReset = false; toggle() }) { Text(stringResource(R.string.loc_detail_reopen_and_reset)) } }, dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.loc_detail_cancel)) } })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(stringResource(R.string.loc_detail_delete_this_tab)) }, text = { Text("This removes ${d.name}'s ${money(d.amount)} entry from this device.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; delete() }) { Text(stringResource(R.string.loc_detail_delete)) } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.loc_detail_cancel)) } })
 }
