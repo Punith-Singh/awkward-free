@@ -87,4 +87,11 @@
     <string name="intro_balance_desc">Know what you owe and what you’re owed. Keep every shared expense in one clear place.</string>
     <string name="intro_split_desc">Divide expenses, track individual shares and settle up at your own pace.</string>
     <string name="intro_reminders_desc">Set reminders for money to pay or collect. Send a friendly nudge whenever you need to.</string>
+    <string name="balance_ahead">You’re ahead</string>
+    <string name="balance_behind">You owe more</string>
+    <string name="balance_balanced">Balanced</string>
+    <string name="balance_receivable">You’re owed</string>
+    <string name="balance_accessibility_positive">Net balance plus %1$s. You\'re owed %2$s. You owe %3$s. %4$s.</string>
+    <string name="balance_accessibility_negative">Net balance minus %1$s. You\'re owed %2$s. You owe %3$s. %4$s.</string>
+    <string name="balance_accessibility_zero">Net balance %1$s. You\'re owed %2$s. You owe %3$s. %4$s.</string>
 </resources>
