@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_form_feedback_discard_changes">Discard changes?</string>
+    <string name="loc_form_feedback_your_unsaved_changes_will_be_lost">Your unsaved changes will be lost.</string>
+    <string name="loc_form_feedback_discard">Discard</string>
+    <string name="loc_form_feedback_keep_editing">Keep editing</string>
+    <string name="loc_form_feedback_saving">Saving</string>
+    <string name="loc_form_feedback_confirming_your_local_records">Confirming your local records…</string>
+    <string name="loc_form_feedback_check_whether_your_save_succeeded">Check whether your save succeeded</string>
+    <string name="loc_form_feedback_storage_could_not_be_read_after_saving_check_again_befo">Storage could not be read after saving. Check again before resubmitting, or discard the draft and reload your dues.</string>
+    <string name="loc_form_feedback_check_save">Check save</string>
+    <string name="loc_form_feedback_discard_draft_and_reload">Discard draft and reload</string>
+</resources>
