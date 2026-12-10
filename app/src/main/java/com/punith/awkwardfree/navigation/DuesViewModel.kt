@@ -135,7 +135,7 @@ internal class DuesViewModel(
 
     // Unlike optimistic mutations, form writes leave the draft visible until durable success.
     fun submitForm(entries: List<Due>, editExisting: Boolean = false): Boolean {
-        if (formBusy) return false
+        if (formBusy || screen !in setOf(AppRoute.ADD, AppRoute.SPLIT)) return false
         if (!_ready.value || restoring) {
             formError = "Records are not ready. Please retry."
             return false
