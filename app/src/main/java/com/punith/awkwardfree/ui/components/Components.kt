@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +59,7 @@ import java.time.LocalDate
 
 @Composable internal fun BackHeader(label: String, back: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Go back", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
+        IconButton(onClick = back, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.loc_components_go_back), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
         Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
     }
 }
@@ -142,7 +145,7 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
                 TextButton(onClick = onNudge, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.ChatBubbleOutline, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Remind", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.loc_components_remind), fontWeight = FontWeight.Medium)
                 }
             } else {
                 Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
