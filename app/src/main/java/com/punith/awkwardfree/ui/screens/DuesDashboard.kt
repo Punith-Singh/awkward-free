@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -104,8 +107,8 @@ import java.time.LocalDate
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Your payments at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text(stringResource(R.string.loc_dues_dues), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.loc_dues_your_payments_at_a_glance), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(21.dp))
@@ -118,14 +121,14 @@ import java.time.LocalDate
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("$overdue overdue · ${money(overdueTotal.toPlainString())}", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                TextButton(onClick = { filter = "Overdue" }) { Text("Review") }
+                TextButton(onClick = { filter = "Overdue" }) { Text(stringResource(R.string.loc_dues_review)) }
             }
         }
         if (dues.isNotEmpty() || query.isNotBlank()) item {
             OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                placeholder = { Text("Search name or reason", color = MaterialTheme.colorScheme.onSurfaceVariant) }, label = { Text("Search tabs") },
-                trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear search") } } } else null,
+                placeholder = { Text(stringResource(R.string.loc_dues_search_name_or_reason), color = MaterialTheme.colorScheme.onSurfaceVariant) }, label = { Text(stringResource(R.string.loc_dues_search_tabs)) },
+                trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.loc_dues_clear_search)) } } } else null,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedBorderColor = MaterialTheme.colorScheme.primary))
@@ -172,7 +175,7 @@ import java.time.LocalDate
                 }
                 AssistChip(
                     onClick = friends,
-                    label = { Text("By friend", fontSize = 12.sp) },
+                    label = { Text(stringResource(R.string.loc_dues_by_friend), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Outlined.People, null, modifier = Modifier.size(16.dp)) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
@@ -209,7 +212,7 @@ import java.time.LocalDate
                 Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dues.isEmpty()) TextButton(onClick = add) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp)); Text("Add your first tab")
+                    Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.loc_dues_add_your_first_tab))
                 }
             }
         }
@@ -438,7 +441,7 @@ private fun AnimatedBalanceCard(
 @Composable
 private fun NetBalanceLabel() {
     Text(
-        "NET BALANCE",
+        stringResource(R.string.loc_dues_net_balance),
         color = BalanceSecondary,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
