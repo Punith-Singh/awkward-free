@@ -280,7 +280,12 @@ internal fun AddScreen(
                         Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(stringResource(R.string.loc_add_saved_contacts), modifier = Modifier.semantics { heading() }, color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        Text(
+                            stringResource(R.string.loc_add_saved_contacts),
+                            modifier = Modifier.padding(horizontal = 6.dp).semantics { heading() },
+                            color = scheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                        )
                         suggestions.forEach { saved ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !saving) {
