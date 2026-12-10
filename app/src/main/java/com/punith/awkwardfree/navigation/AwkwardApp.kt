@@ -314,7 +314,7 @@ import com.punith.awkwardfree.util.reportFailure
                         if (model.editing) selected else model.duplicateOf,
                         { back() }, model.duplicateOf != null,
                         { model.clearFormFeedback(); model.screen = AppRoute.SPLIT },
-                        saving = model.formBusy, saveError = model.formError,
+                        saving = model.formBusy, saveError = model.formError, existingDues = dues,
                     ) { due -> model.submitForm(listOf(due), model.editing) }
                 }
                 AppRoute.SETTINGS -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
