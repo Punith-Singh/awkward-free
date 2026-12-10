@@ -167,7 +167,17 @@ import com.punith.awkwardfree.util.reportFailure
             }
         }
     }
-    fun navigate(target: AppRoute) { if (model.formBusy) return; model.clearFormFeedback(); model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
+    fun navigate(target: AppRoute) {
+        if (model.formBusy) {
+            return
+        }
+        model.clearFormFeedback()
+        model.splitGroupId = null
+        model.duplicateOf = null
+        model.editing = false
+        model.returnToNudge = false
+        model.screen = target
+    }
     fun back() {
         if (model.formBusy) return
         model.clearFormFeedback()
