@@ -1,6 +1,10 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import com.punith.awkwardfree.R
 
 import com.punith.awkwardfree.util.reportFailure
@@ -64,7 +68,7 @@ import java.util.Locale
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.loc_friends_friends), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.nav_friends), modifier = Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text(stringResource(R.string.loc_friends_all_your_tabs_together_person_by_person), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -83,7 +87,7 @@ import java.util.Locale
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(Modifier.height(8.dp))
-            Text("${visibleGroups.size} ${if (visibleGroups.size == 1) "person" else "people"}",
+            Text(pluralStringResource(R.plurals.friend_people_count, visibleGroups.size, visibleGroups.size),
                 color = scheme.onSurfaceVariant, fontSize = 12.sp)
         }
         if (groups.isEmpty()) item { EmptyCard("Your people, all in one place", "Add a tab and your friends’ balances will appear here.") }
@@ -130,14 +134,14 @@ import java.util.Locale
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { details(first) },
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).heightIn(min = 48.dp).clickable(role = Role.Button) { details(first) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Avatar(first.name)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(first.name, color = scheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${group.size} open ${if (group.size == 1) "tab" else "tabs"}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(pluralStringResource(R.plurals.friend_open_tab_count, group.size, group.size), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End) {
                         Text(
@@ -179,7 +183,7 @@ import java.util.Locale
                     }
                     Box {
                         IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.MoreHoriz, "More actions for ${first.name}")
+                            Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.friend_more_actions, first.name))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.loc_friends_details)) }, onClick = { menuOpen = false; details(first) })
@@ -191,14 +195,14 @@ import java.util.Locale
             }
         }
         if (splits.isNotEmpty()) item {
-            Text(stringResource(R.string.loc_friends_split_expenses), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text(stringResource(R.string.loc_friends_split_expenses), modifier = Modifier.semantics { heading() }, color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
         }
         items(splits, key = { "split:" + it.first().splitGroupId }) { group ->
             val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (due.settled) BigDecimal.ZERO else due.remaining() }
             val settled = group.count { it.settled }
             val shape = RoundedCornerShape(16.dp)
             Column(
-                Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable { openSplit(group.first().splitGroupId) }.padding(14.dp),
+                Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(role = Role.Button) { openSplit(group.first().splitGroupId) }.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,7 +211,7 @@ import java.util.Locale
                     }
                     Column(Modifier.weight(1f)) {
                         Text(group.first().reason, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("$settled of ${group.size} settled", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        Text(stringResource(R.string.friend_settled_count, settled, group.size), color = scheme.onSurfaceVariant, fontSize = 12.sp)
                     }
                     Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End) {
                         Text(money(total.toPlainString()), fontWeight = FontWeight.SemiBold)
