@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_detail_repeats_monthly_edit_this_tab_to_stop">Repeats monthly · edit this tab to stop</string>
+    <string name="loc_detail_payment_summary">Payment summary</string>
+    <string name="loc_detail_marked_settled_manually_no_additional_payment_was_recor">Marked settled manually. No additional payment was recorded.</string>
+    <string name="loc_detail_no_nudges_yet">No nudges yet</string>
+    <string name="loc_detail_reminders_will_appear_here_after_opening_whatsapp">Reminders will appear here after opening WhatsApp.</string>
+    <string name="loc_detail_reminder_activity">REMINDER ACTIVITY</string>
+    <string name="loc_detail_opening_whatsapp_does_not_confirm_a_message_was_sent">Opening WhatsApp does not confirm a message was sent.</string>
+    <string name="loc_detail_snooze_follow_up_for_3_days">Snooze follow-up for 3 days</string>
+    <string name="loc_detail_record_a_payment">Record a payment</string>
+    <string name="loc_detail_duplicate_this_tab">Duplicate this tab</string>
+    <string name="loc_detail_edit_details">Edit details</string>
+    <string name="loc_detail_delete_tab">Delete tab</string>
+    <string name="loc_detail_record">Record</string>
+    <string name="loc_detail_cancel">Cancel</string>
+    <string name="loc_detail_reopen_this_tab">Reopen this tab?</string>
+    <string name="loc_detail_this_resets_the_recorded_payment_total_to_zero_so_the_f">This resets the recorded payment total to zero so the full amount is owed again.</string>
+    <string name="loc_detail_reopen_and_reset">Reopen and reset</string>
+    <string name="loc_detail_delete_this_tab">Delete this tab?</string>
+    <string name="loc_detail_delete">Delete</string>
+</resources>
