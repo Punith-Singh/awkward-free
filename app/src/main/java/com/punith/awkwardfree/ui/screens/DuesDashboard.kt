@@ -1,6 +1,9 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -107,7 +110,7 @@ import java.time.LocalDate
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(R.string.loc_dues_dues), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.nav_dues), modifier = Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.loc_dues_your_payments_at_a_glance), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -120,7 +123,7 @@ import java.time.LocalDate
         }
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$overdue overdue · ${money(overdueTotal.toPlainString())}", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                Text(stringResource(R.string.dues_overdue_total, overdue, money(overdueTotal.toPlainString())), color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
                 TextButton(onClick = { filter = "Overdue" }) { Text(stringResource(R.string.loc_dues_review)) }
             }
         }
@@ -142,17 +145,23 @@ import java.time.LocalDate
             ) {
                 listOf("Open" to open.size, "Overdue" to overdue, "Settled" to dues.count { it.settled }).forEach { (option, count) ->
                     val active = filter == option
+                    val localizedOption = stringResource(when (option) {
+                        "Overdue" -> R.string.common_overdue
+                        "Settled" -> R.string.common_settled
+                        else -> R.string.common_open
+                    })
+                    val filterLabel = stringResource(R.string.common_filter_count, localizedOption, count)
                     FilterChip(
                         selected = active,
                         onClick = { filter = option },
                         modifier = Modifier.heightIn(min = 48.dp),
                         label = {
                             Row(
-                                Modifier.clearAndSetSemantics { contentDescription = "$option  $count" },
+                                Modifier.clearAndSetSemantics { contentDescription = filterLabel },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(option, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(localizedOption, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 Text(
                                     count.toString(),
                                     modifier = Modifier.background(
@@ -187,10 +196,14 @@ import java.time.LocalDate
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (filter == "Open") "Open dues" else "$filter dues",
+                Text(stringResource(when (filter) {
+                    "Overdue" -> R.string.dues_overdue_title
+                    "Settled" -> R.string.dues_settled_title
+                    else -> R.string.dues_open_title
+                }),
                     color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${visible.size} ${if (visible.size == 1) "item" else "items"}",
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(pluralStringResource(R.plurals.dues_item_count, visible.size, visible.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
