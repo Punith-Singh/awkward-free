@@ -1,6 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import com.punith.awkwardfree.util.reportFailure
@@ -136,28 +138,28 @@ internal fun AddScreen(
     val amountValue = amount.toBigDecimalOrNull()
     val amountProblem = validateTabAmount(amountValue, existing)
     val nameProblem = when {
-        name.isBlank() -> "Enter a name."
-        name.trim().length > 500 -> "Use 500 characters or fewer."
+        name.isBlank() -> stringResource(R.string.add_name_required)
+        name.trim().length > 500 -> stringResource(R.string.add_name_limit)
         else -> null
     }
     val reasonProblem = when {
-        reason.isBlank() -> "Enter what the payment is for."
-        reason.trim().length > 1000 -> "Use 1,000 characters or fewer."
+        reason.isBlank() -> stringResource(R.string.add_reason_required)
+        reason.trim().length > 1000 -> stringResource(R.string.add_reason_limit)
         else -> null
     }
     val phoneProblem = if (phone.isNotBlank() && normalizePhone(phone) == null) {
-        "Enter a valid number with country code."
+        stringResource(R.string.add_phone_invalid)
     } else {
         null
     }
     val selectedDate = runCatching { LocalDate.parse(date) }.getOrNull()
-    val dateProblem = if (selectedDate == null) "Choose a valid due date." else null
+    val dateProblem = if (selectedDate == null) stringResource(R.string.add_date_invalid) else null
     val valid = listOf(amountProblem, nameProblem, reasonProblem, phoneProblem, dateProblem).all { it == null }
     val isNew = existing == null && !duplicating
     val title = when {
-        duplicating -> "Duplicate tab"
-        isNew -> "New tab"
-        else -> "Edit tab"
+        duplicating -> stringResource(R.string.add_title_duplicate)
+        isNew -> stringResource(R.string.add_title_new)
+        else -> stringResource(R.string.add_title_edit)
     }
 
     val initial = TabFormSnapshot(
@@ -191,7 +193,7 @@ internal fun AddScreen(
             IconButton(onClick = { requestExit() }, enabled = !saving, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.loc_add_go_back))
             }
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
             if (isNew) {
                 TextButton(onClick = { requestExit(toSplit = true) }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
@@ -211,7 +213,7 @@ internal fun AddScreen(
                 Text(stringResource(R.string.loc_add_payment_type), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 DirectionSelector(owedByMe) { owedByMe = it }
                 Text(
-                    if (owedByMe) "Money you need to pay" else "Money you need to collect",
+                    if (owedByMe) stringResource(R.string.add_pay_hint) else stringResource(R.string.add_collect_hint),
                     color = scheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -249,7 +251,7 @@ internal fun AddScreen(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (owedByMe) "Pay to" else "Receive from") },
+                label = { Text(if (owedByMe) stringResource(R.string.add_pay_to) else stringResource(R.string.add_receive_from)) },
                 placeholder = { Text(stringResource(R.string.loc_add_friend_s_name)) },
                 trailingIcon = {
                     IconButton(onClick = {
@@ -278,7 +280,7 @@ internal fun AddScreen(
                         Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(stringResource(R.string.loc_add_saved_contacts), color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        Text(stringResource(R.string.loc_add_saved_contacts), modifier = Modifier.semantics { heading() }, color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
                         suggestions.forEach { saved ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !saving) {
@@ -321,7 +323,7 @@ internal fun AddScreen(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.loc_add_due_date), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(stringResource(R.string.loc_add_due_date), modifier = Modifier.semantics { heading() }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 val today = LocalDate.now()
                 val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
                 OutlinedButton(
@@ -466,7 +468,7 @@ internal fun AddScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text(if (saving) "Saving…" else if (isNew || duplicating) "Create tab" else "Save changes", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(if (saving) stringResource(R.string.add_saving) else if (isNew || duplicating) stringResource(R.string.add_create) else stringResource(R.string.add_save), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
     }
@@ -481,7 +483,7 @@ private fun DirectionSelector(owedByMe: Boolean, onSelect: (Boolean) -> Unit) {
             .padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf(false to "They owe me", true to "I owe them").forEach { (direction, label) ->
+        listOf(false to stringResource(R.string.add_they_owe), true to stringResource(R.string.add_i_owe)).forEach { (direction, label) ->
             val selected = owedByMe == direction
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
