@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import android.app.Activity
@@ -186,14 +189,14 @@ internal fun AddScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { requestExit() }, enabled = !saving, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Go back")
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.loc_add_go_back))
             }
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (isNew) {
                 TextButton(onClick = { requestExit(toSplit = true) }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Split expense", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.loc_add_split_expense), fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -205,7 +208,7 @@ internal fun AddScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Payment type", fontWeight = FontWeight.Medium, fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.loc_add_payment_type), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = scheme.onSurfaceVariant)
                 DirectionSelector(owedByMe) { owedByMe = it }
                 Text(
                     if (owedByMe) "Money you need to pay" else "Money you need to collect",
@@ -218,14 +221,14 @@ internal fun AddScreen(
                 value = amount,
                 onValueChange = { amount = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Amount") },
+                label = { Text(stringResource(R.string.loc_add_amount)) },
                 trailingIcon = {
                     AnimatedVisibility(
                         visible = amountProblem == null,
                         enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = .85f),
                         exit = fadeOut(tween(100)),
                     ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = "Valid amount", tint = scheme.primary, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.loc_add_valid_amount), tint = scheme.primary, modifier = Modifier.size(21.dp))
                     }
                 },
                 placeholder = { Text("0.00") },
@@ -247,7 +250,7 @@ internal fun AddScreen(
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(if (owedByMe) "Pay to" else "Receive from") },
-                placeholder = { Text("Friend's name") },
+                placeholder = { Text(stringResource(R.string.loc_add_friend_s_name)) },
                 trailingIcon = {
                     IconButton(onClick = {
                         try {
@@ -256,7 +259,7 @@ internal fun AddScreen(
                             contactMessage = "Contact picker is unavailable. Enter the details manually."
                         }
                     }) {
-                        Icon(Icons.Outlined.Contacts, contentDescription = "Choose from contacts")
+                        Icon(Icons.Outlined.Contacts, contentDescription = stringResource(R.string.loc_add_choose_from_contacts))
                     }
                 },
                 shape = RoundedCornerShape(12.dp),
@@ -275,7 +278,7 @@ internal fun AddScreen(
                         Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text("Saved contacts", color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        Text(stringResource(R.string.loc_add_saved_contacts), color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
                         suggestions.forEach { saved ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !saving) {
@@ -305,8 +308,8 @@ internal fun AddScreen(
                 value = reason,
                 onValueChange = { reason = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("What for?") },
-                placeholder = { Text("e.g. Dinner, rent, travel") },
+                label = { Text(stringResource(R.string.loc_add_what_for)) },
+                placeholder = { Text(stringResource(R.string.loc_add_e_g_dinner_rent_travel)) },
                 shape = RoundedCornerShape(12.dp),
                 singleLine = true,
                 isError = submitted && reasonProblem != null,
@@ -318,7 +321,7 @@ internal fun AddScreen(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Due date", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(stringResource(R.string.loc_add_due_date), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 val today = LocalDate.now()
                 val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
                 OutlinedButton(
@@ -363,7 +366,7 @@ internal fun AddScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("More options", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                    Text(stringResource(R.string.loc_add_more_options), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                     val summary = buildList {
                         if (phone.isNotBlank()) add("WhatsApp number added")
                         if (repeatMonthly) add("Repeats monthly")
@@ -384,7 +387,7 @@ internal fun AddScreen(
                     value = phone,
                     onValueChange = { phone = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("WhatsApp number (optional)") },
+                    label = { Text(stringResource(R.string.loc_add_whatsapp_number_optional)) },
                     placeholder = { Text("+91 98765 43210") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     shape = RoundedCornerShape(12.dp),
@@ -400,14 +403,14 @@ internal fun AddScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Repeat monthly", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        Text("Create a new tab each month.", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        Text(stringResource(R.string.loc_add_repeat_monthly), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                        Text(stringResource(R.string.loc_add_create_a_new_tab_each_month), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     }
                     Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
                 }
                 if (isNew) {
                     Text(
-                        "Voice recognition may send audio to your device's speech service.",
+                        stringResource(R.string.loc_add_voice_recognition_may_send_audio_to_your_device_s_speec),
                         style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                     )
                     VoiceCaptureButton(onText = ::fillFromSpeech, fallback = {
@@ -434,7 +437,7 @@ internal fun AddScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (submitted && !valid) {
-                Text("Check the highlighted fields before saving.", color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.loc_add_check_the_highlighted_fields_before_saving), color = scheme.error, style = MaterialTheme.typography.bodySmall)
             }
             if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
