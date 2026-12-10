@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_onboarding_awkward_free">Awkward-Free</string>
+    <string name="loc_onboarding_skip">Skip</string>
+    <string name="loc_onboarding_back">Back</string>
+    <string name="loc_onboarding_net_balance">NET BALANCE</string>
+    <string name="loc_onboarding_to_collect">To collect</string>
+    <string name="loc_onboarding_to_pay">To pay</string>
+    <string name="loc_onboarding_weekend_dinner">Weekend dinner</string>
+    <string name="loc_onboarding_1_800_3_equal_shares">₹1,800 · 3 equal shares</string>
+    <string name="loc_onboarding_600_each">₹600 each</string>
+    <string name="loc_onboarding_payment_reminder">Payment reminder</string>
+    <string name="loc_onboarding_tomorrow_9_00_am">Tomorrow · 9:00 AM</string>
+    <string name="loc_onboarding_750_to_pay">₹750 to pay</string>
+    <string name="loc_onboarding_review_payment">Review payment</string>
+</resources>
