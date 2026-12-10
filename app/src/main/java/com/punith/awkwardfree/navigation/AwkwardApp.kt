@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.navigation
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -89,7 +92,7 @@ import com.punith.awkwardfree.util.reportFailure
             if (storageError == null) CircularProgressIndicator()
             else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(storageError.orEmpty())
-                TextButton(onClick = model::refresh) { Text("Retry") }
+                TextButton(onClick = model::refresh) { Text(stringResource(R.string.common_retry)) }
             }
         }
         return
@@ -368,7 +371,7 @@ import com.punith.awkwardfree.util.reportFailure
         onVerify = model::retryFormVerification,
         onLeave = model::leaveUnverifiedForm,
     )
-    model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = AppRoute.HOME } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }
+    model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text(stringResource(R.string.restore_backup_title)) }, text = { Text(stringResource(R.string.restore_backup_body, backup.dues.size)) }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = AppRoute.HOME } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text(stringResource(R.string.restore_backup_confirm)) } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text(stringResource(R.string.common_cancel)) } }) }
 }
 @Composable
 internal fun BottomBar(
@@ -380,6 +383,7 @@ internal fun BottomBar(
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(26.dp)
     val haptic = LocalHapticFeedback.current
+    val addDueLabel = stringResource(R.string.nav_add_due)
     val largeText = LocalDensity.current.fontScale >= 1.3f
     val glassFill = Brush.verticalGradient(
         listOf(
@@ -409,7 +413,12 @@ internal fun BottomBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            listOf(AppRoute.HOME to "Dues", AppRoute.FRIENDS to "Friends", AppRoute.ADD to "Add", AppRoute.SETTINGS to "Settings").forEach { (route, label) ->
+            listOf(
+                AppRoute.HOME to stringResource(R.string.nav_dues),
+                AppRoute.FRIENDS to stringResource(R.string.nav_friends),
+                AppRoute.ADD to stringResource(R.string.nav_add),
+                AppRoute.SETTINGS to stringResource(R.string.nav_settings),
+            ).forEach { (route, label) ->
                 val icon = when (route) {
                     AppRoute.HOME -> Icons.Outlined.ReceiptLong
                     AppRoute.FRIENDS -> Icons.Outlined.People
@@ -423,7 +432,7 @@ internal fun BottomBar(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onAdd()
                             })
-                            .semantics { contentDescription = "Add a due" },
+                            .semantics { contentDescription = addDueLabel },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(

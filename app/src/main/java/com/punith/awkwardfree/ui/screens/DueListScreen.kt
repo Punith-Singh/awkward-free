@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import android.content.Intent
@@ -76,13 +79,13 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Search name or reason") }
+                label = { Text(stringResource(R.string.loc_due_list_search_name_or_reason)) }
             )
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = grouped, onClick = { grouped = !grouped }, label = { Text("Group by friend") })
-                if (!settled) FilterChip(selected = onlyOverdue, onClick = { onlyOverdue = !onlyOverdue }, label = { Text("Overdue") })
+                FilterChip(selected = grouped, onClick = { grouped = !grouped }, label = { Text(stringResource(R.string.loc_due_list_group_by_friend)) })
+                if (!settled) FilterChip(selected = onlyOverdue, onClick = { onlyOverdue = !onlyOverdue }, label = { Text(stringResource(R.string.loc_due_list_overdue)) })
             }
         }
         item {
@@ -96,7 +99,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
         if (visible.isEmpty()) {
             item { EmptyCard(if (dues.isEmpty()) "No tabs yet" else "No matching tabs", if (dues.isEmpty()) "Your tabs will appear here." else "Try a different search or filter.") }
         } else if (grouped) {
-            item { Text("Tabs are grouped when name, phone number and direction match. Tabs without a phone number stay separate.", color = Muted, style = MaterialTheme.typography.bodySmall) }
+            item { Text(stringResource(R.string.loc_due_list_tabs_are_grouped_when_name_phone_number_and_direction_m), color = Muted, style = MaterialTheme.typography.bodySmall) }
             items(groups, key = { group -> group.first().id }) { group ->
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (settled) (due.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO) else due.remaining() }
@@ -111,7 +114,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                         }
                         Text(netLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                         if (balance.owedToMe.signum() > 0 && balance.iOwe.signum() > 0) {
-                            OutlinedButton(onClick = { offsetReference = group.first() }) { Text("Offset opposing tabs") }
+                            OutlinedButton(onClick = { offsetReference = group.first() }) { Text(stringResource(R.string.loc_due_list_offset_opposing_tabs)) }
                         }
                     }
                     if (!settled && group.size > 1) {
@@ -121,7 +124,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                             val statement = "Hi ${group.first().name}, here's a summary of the tabs:\n$lines\nTotal $direction: ${money(total.toPlainString())}"
                             val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, statement)
                             context.startActivity(Intent.createChooser(intent, "Share statement"))
-                        }) { Text("Share visible tabs") }
+                        }) { Text(stringResource(R.string.loc_due_list_share_visible_tabs)) }
                     }
                     if (!settled && !group.first().owedByMe && group.size > 1) {
                         OutlinedButton(onClick = {
@@ -134,7 +137,7 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                             groupMessage = "Hi ${group.first().name}, just a friendly reminder about these tabs:\n$lines\nTotal: ${money(totalDue.toPlainString())}$payment"
                             groupError = ""
                             pendingGroup = group.toList()
-                        }) { Text("Send one WhatsApp reminder") }
+                        }) { Text(stringResource(R.string.loc_due_list_send_one_whatsapp_reminder)) }
                     }
                     group.forEach { due -> DueCard(due, { details(due) }, { nudge(due) }) }
                 }
@@ -150,19 +153,19 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                 onDismissRequest = { offsetReference = null },
                 title = { Text("Offset tabs with ${reference.name}?") },
                 text = { Text("Record ${money(amount.toPlainString())} against tabs in each direction, oldest due first. This changes your records and does not transfer money. Confirm only if you both agreed to offset these amounts.") },
-                confirmButton = { TextButton(onClick = { onOffset(reference); offsetReference = null }) { Text("Record offset") } },
-                dismissButton = { TextButton(onClick = { offsetReference = null }) { Text("Cancel") } }
+                confirmButton = { TextButton(onClick = { onOffset(reference); offsetReference = null }) { Text(stringResource(R.string.loc_due_list_record_offset)) } },
+                dismissButton = { TextButton(onClick = { offsetReference = null }) { Text(stringResource(R.string.loc_due_list_cancel)) } }
             )
         }
     }
     pendingGroup?.let { group ->
         AlertDialog(
             onDismissRequest = { pendingGroup = null },
-            title = { Text("Review reminder") },
+            title = { Text(stringResource(R.string.loc_due_list_review_reminder)) },
             text = {
                 Column {
-                    Text("Review and edit this message before opening WhatsApp.")
-                    OutlinedTextField(value = groupMessage, onValueChange = { groupMessage = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text("Message") })
+                    Text(stringResource(R.string.loc_due_list_review_and_edit_this_message_before_opening_whatsapp))
+                    OutlinedTextField(value = groupMessage, onValueChange = { groupMessage = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text(stringResource(R.string.loc_due_list_message)) })
                     if (groupError.isNotBlank()) Text(groupError, color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -177,9 +180,9 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                         onGroupOpened(group.map { it.id }.toSet())
                         pendingGroup = null
                     } catch (failure: Exception) { reportFailure("Open group reminder", failure); groupError = "Couldn't open WhatsApp. Try again." }
-                }) { Text("Open WhatsApp") }
+                }) { Text(stringResource(R.string.loc_due_list_open_whatsapp)) }
             },
-            dismissButton = { TextButton(onClick = { pendingGroup = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingGroup = null }) { Text(stringResource(R.string.loc_due_list_cancel)) } }
         )
     }
 

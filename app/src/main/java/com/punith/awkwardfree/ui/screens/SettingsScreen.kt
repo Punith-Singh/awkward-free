@@ -1,5 +1,10 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,7 +95,7 @@ internal fun SettingsScreen(
             .verticalScroll(rememberScrollState()).padding(bottom = 16.dp + barClearance),
     ) {
         Text(
-            "Settings",
+            stringResource(R.string.loc_settings_settings),
             modifier = Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp, bottom = 10.dp),
             color = scheme.onSurface,
             fontSize = 30.sp,
@@ -140,8 +145,8 @@ internal fun SettingsScreen(
         if (reminderStore.hasUnreadableRecords()) {
             Card(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Some records could not be read", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
-                    Text("Readable dues are still available. Export the preserved original records before attempting recovery.", color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(stringResource(R.string.loc_settings_some_records_could_not_be_read), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(stringResource(R.string.loc_settings_readable_dues_are_still_available_export_the_preserved_), color = MaterialTheme.colorScheme.onErrorContainer)
                     val rawExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
                         if (uri != null) enqueueIO {
                             try {
@@ -160,7 +165,7 @@ internal fun SettingsScreen(
                             }
                         }
                     }
-                    TextButton(onClick = { rawExport.launch("awkward-free-recovery.json") }) { Text("Export original records") }
+                    TextButton(onClick = { rawExport.launch("awkward-free-recovery.json") }) { Text(stringResource(R.string.loc_settings_export_original_records)) }
                 }
             }
         }
@@ -175,7 +180,7 @@ internal fun SettingsScreen(
         }
         if (!automaticSnapshotHealthy) {
             Text(
-                "Automatic backup may be out of date. Export a new backup.",
+                stringResource(R.string.loc_settings_automatic_backup_may_be_out_of_date_export_a_new_backup),
                 color = scheme.error, fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
@@ -213,18 +218,18 @@ internal fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text("Awkward-Free", color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(stringResource(R.string.loc_settings_awkward_free), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (version.isNotBlank()) {
-                Text("Version $version", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                Text(stringResource(R.string.settings_version, version), color = scheme.onSurfaceVariant, fontSize = 12.sp)
             }
-            Text("Made for friends.", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+            Text(stringResource(R.string.loc_settings_made_for_friends), color = scheme.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 
     if (chooseTheme) {
         AlertDialog(
             onDismissRequest = { chooseTheme = false },
-            title = { Text("Appearance") },
+            title = { Text(stringResource(R.string.loc_settings_appearance)) },
             text = {
                 Column(Modifier.selectableGroup()) {
                     listOf("System", "Light", "Dark").forEach { mode ->
@@ -245,27 +250,27 @@ internal fun SettingsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(mode, fontWeight = FontWeight.Medium)
                                 if (mode == "System") {
-                                    Text("Follow device appearance", style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.loc_settings_follow_device_appearance), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { chooseTheme = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { chooseTheme = false }) { Text(stringResource(R.string.loc_settings_cancel)) } },
         )
     }
     if (editingProfile) {
         SettingsSheet("Payment profile", { editingProfile = false }) {
             Text(
-                "Your name and UPI ID appear in payment links and reminder messages.",
+                stringResource(R.string.loc_settings_your_name_and_upi_id_appear_in_payment_links_and_remind),
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Input(name, { name = it }, "Your name (optional)", "How friends see you")
             Input(upi, { upi = it }, "Your UPI ID", "yourname@upi")
             if (upiInvalid) {
-                Text("Enter a valid UPI ID, like name@bank.", color = scheme.error, fontSize = 13.sp)
+                Text(stringResource(R.string.loc_settings_enter_a_valid_upi_id_like_name_bank), color = scheme.error, fontSize = 13.sp)
             }
             Button(
                 onClick = {
@@ -273,9 +278,9 @@ internal fun SettingsScreen(
                     editingProfile = false
                 },
                 enabled = changed && !upiInvalid,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
-            ) { Text("Save changes") }
+            ) { Text(stringResource(R.string.loc_settings_save_changes)) }
         }
     }
     if (advancedReminders) {
@@ -351,7 +356,7 @@ internal fun SettingsScreen(
                     valueRange = 0f..7f, steps = 6,
                 )
                 Text(
-                    "Android may delay delivery. Overdue payments remain until settled.",
+                    stringResource(R.string.loc_settings_android_may_delay_delivery_overdue_payments_remain_unti),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -361,14 +366,14 @@ internal fun SettingsScreen(
     if (showPrivacy) {
         AlertDialog(
             onDismissRequest = { showPrivacy = false },
-            title = { Text("Privacy & storage") },
+            title = { Text(stringResource(R.string.loc_settings_privacy_storage)) },
             text = {
                 Text(
-                    "Dues are stored on this device. No account is required. Android may back up app data when encrypted device backup is enabled; backups may be delayed. Manual backup files contain names, phone numbers, dues and your UPI ID. Keep them private. Confirm payments yourself.",
+                    stringResource(R.string.loc_settings_dues_are_stored_on_this_device_no_account_is_required_a),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
-            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.loc_settings_done)) } },
         )
     }
     if (showQr) UpiQrDialog(currentUpi.trim(), currentName.trim()) { showQr = false }
@@ -391,7 +396,7 @@ private fun SettingsSheet(
                 .imePadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(title, modifier = Modifier.semantics { heading() }, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             content()
         }
     }
@@ -431,7 +436,7 @@ private fun ProfileRow(name: String, upi: String, onEdit: () -> Unit) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Text("Edit", color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.loc_settings_edit), color = scheme.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

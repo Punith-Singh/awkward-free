@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import android.content.Intent
@@ -38,22 +41,22 @@ import com.punith.awkwardfree.reminders.suggestedFollowUpTone
         BackHeader("Almost there", back)
         Heading("Let’s keep it easy", "A little nudge.", "Choose your vibe and make it yours.")
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(19.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(d.name); Spacer(Modifier.width(12.dp)); Column { Text("${d.name} owes you", color = Muted, fontSize = 12.sp); Text("${money(d.remaining().toPlainString())}  ·  ${d.reason}", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) } }
-        Text("PICK A TONE", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.loc_nudge_pick_a_tone), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Friendly", "Playful", "Super casual", "Close friend", "Follow-up", "Polite follow-up", "Direct").forEach { option -> Pill(option, if (tone == option) Violet else Color.White, if (tone == option) Color.White else Ink) { if (text != message(d, upi, tone)) confirmTone = option else chooseTone(option) } } }
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("MESSAGE PREVIEW  ·  TAP TO EDIT", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.loc_nudge_message_preview_tap_to_edit), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             HorizontalDivider(color = Line)
             BasicTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp), textStyle = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = Ink))
-            if (upi.isNotBlank()) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(12.dp)) { Text("PAYMENT LINK INCLUDED", color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(upi, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } else TextButton(onClick = settings) { Text("Add UPI ID for a payment link") }
+            if (upi.isNotBlank()) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(12.dp)) { Text(stringResource(R.string.loc_nudge_payment_link_included), color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(upi, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } else TextButton(onClick = settings) { Text(stringResource(R.string.loc_nudge_add_upi_id_for_a_payment_link)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = followUp, onCheckedChange = { followUp = it }, enabled = remindersEnabled)
             Column {
-                Text("Remind me to follow up in 3 days", color = Ink, fontSize = 13.sp)
-                if (!remindersEnabled) Text("Enable reminders in Settings first.", color = Muted, fontSize = 12.sp)
+                Text(stringResource(R.string.loc_nudge_remind_me_to_follow_up_in_3_days), color = Ink, fontSize = 13.sp)
+                if (!remindersEnabled) Text(stringResource(R.string.loc_nudge_enable_reminders_in_settings_first), color = Muted, fontSize = 12.sp)
             }
         }
-        Text("You’ll review and send it yourself in WhatsApp. Opening WhatsApp doesn’t confirm it was sent.", color = Muted, fontSize = 12.sp)
+        Text(stringResource(R.string.loc_nudge_you_ll_review_and_send_it_yourself_in_whatsapp_opening_), color = Muted, fontSize = 12.sp)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         PrimaryButton("Continue to WhatsApp", {
             if (text.isBlank()) error = "Write a message first." else try {
@@ -65,5 +68,5 @@ import com.punith.awkwardfree.reminders.suggestedFollowUpTone
             } catch (failure: Exception) { reportFailure("Open payment reminder", failure); error = "Couldn't open WhatsApp. Check that WhatsApp or a browser is installed." }
         })
     }
-    confirmTone?.let { next -> AlertDialog(onDismissRequest = { confirmTone = null }, title = { Text("Change the tone?") }, text = { Text("This replaces the edits you made to the message.") }, confirmButton = { TextButton(onClick = { chooseTone(next); confirmTone = null }) { Text("Change tone") } }, dismissButton = { TextButton(onClick = { confirmTone = null }) { Text("Keep message") } }) }
+    confirmTone?.let { next -> AlertDialog(onDismissRequest = { confirmTone = null }, title = { Text(stringResource(R.string.loc_nudge_change_the_tone)) }, text = { Text(stringResource(R.string.loc_nudge_this_replaces_the_edits_you_made_to_the_message)) }, confirmButton = { TextButton(onClick = { chooseTone(next); confirmTone = null }) { Text(stringResource(R.string.loc_nudge_change_tone)) } }, dismissButton = { TextButton(onClick = { confirmTone = null }) { Text(stringResource(R.string.loc_nudge_keep_message)) } }) }
 }

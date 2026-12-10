@@ -1,5 +1,11 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.punith.awkwardfree.R
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -104,8 +110,8 @@ import java.time.LocalDate
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Dues", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Your payments at a glance", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text(stringResource(R.string.nav_dues), modifier = Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.loc_dues_your_payments_at_a_glance), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 }
                 Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(21.dp))
@@ -117,15 +123,15 @@ import java.time.LocalDate
         }
         if (overdue > 0) item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$overdue overdue · ${money(overdueTotal.toPlainString())}", color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                TextButton(onClick = { filter = "Overdue" }) { Text("Review") }
+                Text(stringResource(R.string.dues_overdue_total, overdue, money(overdueTotal.toPlainString())), color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                TextButton(onClick = { filter = "Overdue" }) { Text(stringResource(R.string.loc_dues_review)) }
             }
         }
         if (dues.isNotEmpty() || query.isNotBlank()) item {
             OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                placeholder = { Text("Search name or reason", color = MaterialTheme.colorScheme.onSurfaceVariant) }, label = { Text("Search tabs") },
-                trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear search") } } } else null,
+                placeholder = { Text(stringResource(R.string.loc_dues_search_name_or_reason), color = MaterialTheme.colorScheme.onSurfaceVariant) }, label = { Text(stringResource(R.string.loc_dues_search_tabs)) },
+                trailingIcon = if (query.isNotBlank()) { { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.loc_dues_clear_search)) } } } else null,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedBorderColor = MaterialTheme.colorScheme.primary))
@@ -139,17 +145,23 @@ import java.time.LocalDate
             ) {
                 listOf("Open" to open.size, "Overdue" to overdue, "Settled" to dues.count { it.settled }).forEach { (option, count) ->
                     val active = filter == option
+                    val localizedOption = stringResource(when (option) {
+                        "Overdue" -> R.string.common_overdue
+                        "Settled" -> R.string.common_settled
+                        else -> R.string.common_open
+                    })
+                    val filterLabel = stringResource(R.string.common_filter_count, localizedOption, count)
                     FilterChip(
                         selected = active,
                         onClick = { filter = option },
                         modifier = Modifier.heightIn(min = 48.dp),
                         label = {
                             Row(
-                                Modifier.clearAndSetSemantics { contentDescription = "$option  $count" },
+                                Modifier.clearAndSetSemantics { contentDescription = filterLabel },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(option, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Text(localizedOption, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 Text(
                                     count.toString(),
                                     modifier = Modifier.background(
@@ -172,7 +184,7 @@ import java.time.LocalDate
                 }
                 AssistChip(
                     onClick = friends,
-                    label = { Text("By friend", fontSize = 12.sp) },
+                    label = { Text(stringResource(R.string.loc_dues_by_friend), fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Outlined.People, null, modifier = Modifier.size(16.dp)) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
@@ -184,10 +196,14 @@ import java.time.LocalDate
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (filter == "Open") "Open dues" else "$filter dues",
+                Text(stringResource(when (filter) {
+                    "Overdue" -> R.string.dues_overdue_title
+                    "Settled" -> R.string.dues_settled_title
+                    else -> R.string.dues_open_title
+                }),
                     color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${visible.size} ${if (visible.size == 1) "item" else "items"}",
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(pluralStringResource(R.plurals.dues_item_count, visible.size, visible.size),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         }
@@ -209,7 +225,7 @@ import java.time.LocalDate
                 Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 if (dues.isEmpty()) TextButton(onClick = add) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp)); Text("Add your first tab")
+                    Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.loc_dues_add_your_first_tab))
                 }
             }
         }
@@ -292,15 +308,20 @@ internal fun balanceSummary(open: List<Due>, balances: DashboardBalances, today:
     }
 }
 
+@Composable
 private fun balanceDescription(target: DashboardBalances, summary: String): String {
-    val sign = when (target.net.signum()) {
-        1 -> "plus "
-        -1 -> "minus "
-        else -> ""
+    val description = when (target.net.signum()) {
+        1 -> R.string.balance_accessibility_positive
+        -1 -> R.string.balance_accessibility_negative
+        else -> R.string.balance_accessibility_zero
     }
-    return "Net balance $sign${money(target.net.abs().toPlainString())}. " +
-        "You're owed ${money(target.receivable.toPlainString())}. " +
-        "You owe ${money(target.payable.toPlainString())}. $summary."
+    return stringResource(
+        description,
+        money(target.net.abs().toPlainString()),
+        money(target.receivable.toPlainString()),
+        money(target.payable.toPlainString()),
+        summary,
+    )
 }
 
 @Composable
@@ -323,9 +344,9 @@ private fun AnimatedBalanceCard(
     }
 
     val status = when (target.net.signum()) {
-        1 -> "You’re ahead"
-        -1 -> "You owe more"
-        else -> "Balanced"
+        1 -> stringResource(R.string.balance_ahead)
+        -1 -> stringResource(R.string.balance_behind)
+        else -> stringResource(R.string.balance_balanced)
     }
     val statusColor = when (target.net.signum()) {
         1 -> Lime
@@ -341,6 +362,7 @@ private fun AnimatedBalanceCard(
     val shape = RoundedCornerShape(24.dp)
     val gradient = remember { Brush.linearGradient(listOf(Deep, Color(0xFF4B3BB5))) }
     val fontScale = LocalDensity.current.fontScale
+    val description = balanceDescription(target, summary)
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth()
@@ -358,7 +380,7 @@ private fun AnimatedBalanceCard(
                     center = Offset(size.width * .01f, size.height * 1.03f),
                 )
             }
-            .clearAndSetSemantics { contentDescription = balanceDescription(target, summary) }
+            .clearAndSetSemantics { contentDescription = description }
             .padding(18.dp),
     ) {
         val stacked = fontScale >= 1.3f || maxWidth < 260.dp
@@ -404,12 +426,12 @@ private fun AnimatedBalanceCard(
             if (stacked) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BalanceTile(
-                        "You’re owed", Icons.Outlined.CallReceived,
+                        stringResource(R.string.balance_receivable), Icons.Outlined.CallReceived,
                         digits(displayed.receivable, target.receivable), Lime,
                         target.receivable.signum() == 0, Modifier.fillMaxWidth(),
                     )
                     BalanceTile(
-                        "You owe", Icons.Outlined.CallMade,
+                        stringResource(R.string.common_you_owe), Icons.Outlined.CallMade,
                         digits(displayed.payable, target.payable), BalanceCoral,
                         target.payable.signum() == 0, Modifier.fillMaxWidth(),
                     )
@@ -420,12 +442,12 @@ private fun AnimatedBalanceCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     BalanceTile(
-                        "You’re owed", Icons.Outlined.CallReceived,
+                        stringResource(R.string.balance_receivable), Icons.Outlined.CallReceived,
                         digits(displayed.receivable, target.receivable), Lime,
                         target.receivable.signum() == 0, Modifier.weight(1f).fillMaxHeight(),
                     )
                     BalanceTile(
-                        "You owe", Icons.Outlined.CallMade,
+                        stringResource(R.string.common_you_owe), Icons.Outlined.CallMade,
                         digits(displayed.payable, target.payable), BalanceCoral,
                         target.payable.signum() == 0, Modifier.weight(1f).fillMaxHeight(),
                     )
@@ -438,7 +460,7 @@ private fun AnimatedBalanceCard(
 @Composable
 private fun NetBalanceLabel() {
     Text(
-        "NET BALANCE",
+        stringResource(R.string.loc_dues_net_balance),
         color = BalanceSecondary,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,

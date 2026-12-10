@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_due_list_search_name_or_reason">Search name or reason</string>
+    <string name="loc_due_list_group_by_friend">Group by friend</string>
+    <string name="loc_due_list_overdue">Overdue</string>
+    <string name="loc_due_list_tabs_are_grouped_when_name_phone_number_and_direction_m">Tabs are grouped when name, phone number and direction match. Tabs without a phone number stay separate.</string>
+    <string name="loc_due_list_offset_opposing_tabs">Offset opposing tabs</string>
+    <string name="loc_due_list_share_visible_tabs">Share visible tabs</string>
+    <string name="loc_due_list_send_one_whatsapp_reminder">Send one WhatsApp reminder</string>
+    <string name="loc_due_list_record_offset">Record offset</string>
+    <string name="loc_due_list_cancel">Cancel</string>
+    <string name="loc_due_list_review_reminder">Review reminder</string>
+    <string name="loc_due_list_review_and_edit_this_message_before_opening_whatsapp">Review and edit this message before opening WhatsApp.</string>
+    <string name="loc_due_list_message">Message</string>
+    <string name="loc_due_list_open_whatsapp">Open WhatsApp</string>
+</resources>

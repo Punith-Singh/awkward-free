@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +25,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
@@ -36,7 +44,7 @@ import com.punith.awkwardfree.util.*
 import java.time.LocalDate
 
 @Composable internal fun Heading(eyebrow: String, title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(eyebrow.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet, letterSpacing = .6.sp); Text(title, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface); Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(eyebrow.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet, letterSpacing = .6.sp); Text(title, modifier = Modifier.semantics { heading() }, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface); Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 @Composable internal fun Modifier.softCard(shape: Shape = RoundedCornerShape(20.dp), elevation: Dp = 0.dp): Modifier =
     shadow(elevation, shape, ambientColor = Violet.copy(alpha = .10f), spotColor = Violet.copy(alpha = .12f))
@@ -56,12 +64,12 @@ import java.time.LocalDate
 
 @Composable internal fun BackHeader(label: String, back: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Go back", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
-        Text(label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        IconButton(onClick = back, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.loc_components_go_back), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
+        Text(label, modifier = Modifier.weight(1f).semantics { heading() }, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
     }
 }
 @Composable internal fun Pill(text: String, bg: Color, fg: Color, onClick: (() -> Unit)? = null) {
-    val modifier = Modifier.background(bg, RoundedCornerShape(50)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 7.dp)
+    val modifier = Modifier.background(bg, RoundedCornerShape(50)).then(if (onClick != null) Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 7.dp)
     Text(text, modifier, color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
 }
 @Composable internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -85,7 +93,7 @@ private val AvatarTints = listOf(
 
 @Composable internal fun Avatar(name: String) {
     val (background, foreground) = AvatarTints[(name.trim().lowercase().hashCode() and Int.MAX_VALUE) % AvatarTints.size]
-    Box(Modifier.size(44.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).background(background, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Text(name.trim().take(1).uppercase(), color = foreground, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
     }
 }
@@ -97,10 +105,10 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
     val overdue = !d.settled && dueDate?.isBefore(today) == true
     val soon = !d.settled && dueDate != null && !overdue && !dueDate.isAfter(today.plusDays(6))
     val status = when {
-        d.settled -> "Settled"
-        overdue -> "Overdue"
-        soon -> "Due soon"
-        else -> "Open"
+        d.settled -> stringResource(R.string.common_settled)
+        overdue -> stringResource(R.string.common_overdue)
+        soon -> stringResource(R.string.common_due_soon)
+        else -> stringResource(R.string.common_open)
     }
     val statusColor = when {
         overdue -> scheme.error
@@ -108,10 +116,12 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
         else -> scheme.onSurfaceVariant
     }
     val amount = money(if (d.settled) d.amount else d.remaining().toPlainString())
-    val direction = if (d.owedByMe) "You owe" else "Owed to you"
+    val direction = stringResource(if (d.owedByMe) R.string.common_you_owe else R.string.common_owed_to_you)
+    val detailsLabel = stringResource(R.string.common_open_details)
+    val reminderLabel = stringResource(R.string.common_remind_person, d.name)
     val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(role = Role.Button, onClickLabel = detailsLabel, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -139,10 +149,10 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
                 if (!d.settled) Text(dateLabel(d.date), color = scheme.onSurfaceVariant, fontSize = 11.sp)
             }
             if (!d.settled && !d.owedByMe) {
-                TextButton(onClick = onNudge, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = onNudge, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = reminderLabel }) {
                     Icon(Icons.Outlined.ChatBubbleOutline, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Remind", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.loc_components_remind), fontWeight = FontWeight.Medium)
                 }
             } else {
                 Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -162,7 +172,7 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(label.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        BasicTextField(value = value, onValueChange = change, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }, singleLine = true,
+        BasicTextField(value = value, onValueChange = change, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }.onFocusChanged { focused = it.isFocused }, singleLine = true,
             textStyle = TextStyle(fontFamily = Jakarta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
@@ -176,4 +186,4 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
             })
     }
 }
-@Composable internal fun EmptyFallback(home: () -> Unit) { Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) { EmptyCard("Tab not found", "It may have been deleted."); Spacer(Modifier.height(16.dp)); PrimaryButton("Back to home", home) } }
+@Composable internal fun EmptyFallback(home: () -> Unit) { Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) { EmptyCard(stringResource(R.string.common_tab_missing), stringResource(R.string.common_tab_deleted)); Spacer(Modifier.height(16.dp)); PrimaryButton(stringResource(R.string.common_back_home), home) } }

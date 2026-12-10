@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_add_split_expense">Split expense</string>
+    <string name="loc_add_payment_type">Payment type</string>
+    <string name="loc_add_amount">Amount</string>
+    <string name="loc_add_friend_s_name">Friend\'s name</string>
+    <string name="loc_add_saved_contacts">Saved contacts</string>
+    <string name="loc_add_what_for">What for?</string>
+    <string name="loc_add_e_g_dinner_rent_travel">e.g. Dinner, rent, travel</string>
+    <string name="loc_add_due_date">Due date</string>
+    <string name="loc_add_more_options">More options</string>
+    <string name="loc_add_whatsapp_number_optional">WhatsApp number (optional)</string>
+    <string name="loc_add_repeat_monthly">Repeat monthly</string>
+    <string name="loc_add_create_a_new_tab_each_month">Create a new tab each month.</string>
+    <string name="loc_add_voice_recognition_may_send_audio_to_your_device_s_speec">Voice recognition may send audio to your device\'s speech service.</string>
+    <string name="loc_add_check_the_highlighted_fields_before_saving">Check the highlighted fields before saving.</string>
+    <string name="loc_add_go_back">Go back</string>
+    <string name="loc_add_valid_amount">Valid amount</string>
+    <string name="loc_add_choose_from_contacts">Choose from contacts</string>
+</resources>

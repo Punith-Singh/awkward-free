@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_split_expense_details">Expense details</string>
+    <string name="loc_split_who_paid">Who paid?</string>
+    <string name="loc_split_only_your_share_owed_to_the_payer_will_be_recorded">Only your share owed to the payer will be recorded.</string>
+    <string name="loc_split_bill_total">Bill total</string>
+    <string name="loc_split_what_for">What for?</string>
+    <string name="loc_split_e_g_weekend_trip">e.g. Weekend trip</string>
+    <string name="loc_split_people_shares">People &amp; shares</string>
+    <string name="loc_split_split_method">Split method</string>
+    <string name="loc_split_include_my_share">Include my share</string>
+    <string name="loc_split_payer">Payer</string>
+    <string name="loc_split_whatsapp_number_optional">WhatsApp number (optional)</string>
+    <string name="loc_split_indian_mobiles_default_to_91">Indian mobiles default to +91.</string>
+    <string name="loc_split_exact_share">Exact share</string>
+    <string name="loc_split_add_friend">Add friend</string>
+    <string name="loc_split_review_split">Review split</string>
+    <string name="loc_split_choose_contact">Choose contact</string>
+    <string name="loc_split_remove_friend">Remove friend</string>
+</resources>

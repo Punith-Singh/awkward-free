@@ -134,6 +134,13 @@ try:
     run("adb", "shell", "settings", "put", "system", "font_scale", "1.5")
     time.sleep(4)
     verify_balance("Net balance ₹0.", "visual-preview/balance-large-text.png")
+    select("Friends", "visual-preview/friends-large-text.png")
+    select("Add a due", "visual-preview/add-large-text.png")
+    select("Split expense", "visual-preview/split-large-text.png")
+    select("Go back")
+    select("Go back")
+    select("Settings", "visual-preview/settings-large-text.png")
+    select("Dues")
 finally:
     run("adb", "shell", "settings", "put", "system", "font_scale", "1.0")
 PY

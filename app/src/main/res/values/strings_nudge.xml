@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_nudge_pick_a_tone">PICK A TONE</string>
+    <string name="loc_nudge_message_preview_tap_to_edit">MESSAGE PREVIEW  ·  TAP TO EDIT</string>
+    <string name="loc_nudge_payment_link_included">PAYMENT LINK INCLUDED</string>
+    <string name="loc_nudge_add_upi_id_for_a_payment_link">Add UPI ID for a payment link</string>
+    <string name="loc_nudge_remind_me_to_follow_up_in_3_days">Remind me to follow up in 3 days</string>
+    <string name="loc_nudge_enable_reminders_in_settings_first">Enable reminders in Settings first.</string>
+    <string name="loc_nudge_you_ll_review_and_send_it_yourself_in_whatsapp_opening_">You’ll review and send it yourself in WhatsApp. Opening WhatsApp doesn’t confirm it was sent.</string>
+    <string name="loc_nudge_change_the_tone">Change the tone?</string>
+    <string name="loc_nudge_this_replaces_the_edits_you_made_to_the_message">This replaces the edits you made to the message.</string>
+    <string name="loc_nudge_change_tone">Change tone</string>
+    <string name="loc_nudge_keep_message">Keep message</string>
+</resources>

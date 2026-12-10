@@ -1,5 +1,10 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.punith.awkwardfree.R
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -39,13 +44,11 @@ import kotlin.math.abs
 private data class IntroPage(val eyebrow: String, val title: String, val description: String)
 
 @Composable internal fun OnboardingScreen(onFinish: () -> Unit) {
-    val pages = remember {
-        listOf(
-            IntroPage("01 / YOUR BALANCE", "Money made\nsimple.", "Know what you owe and what you’re owed. Keep every shared expense in one clear place."),
-            IntroPage("02 / SHARED EXPENSES", "Split without\nthe stress.", "Divide expenses, track individual shares and settle up at your own pace."),
-            IntroPage("03 / SMART REMINDERS", "Stay on top of\nyour tabs.", "Set reminders for money to pay or collect. Send a friendly nudge whenever you need to.")
-        )
-    }
+    val pages = listOf(
+        IntroPage(stringResource(R.string.intro_eyebrow_balance), stringResource(R.string.intro_balance_title), stringResource(R.string.intro_balance_desc)),
+        IntroPage(stringResource(R.string.intro_eyebrow_split), stringResource(R.string.intro_split_title), stringResource(R.string.intro_split_desc)),
+        IntroPage(stringResource(R.string.intro_eyebrow_reminders), stringResource(R.string.intro_reminders_title), stringResource(R.string.intro_reminders_desc)),
+    )
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val page = pager.currentPage
@@ -66,8 +69,8 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
                     Icon(Icons.Outlined.ReceiptLong, null, tint = scheme.onPrimary, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(10.dp))
-                Text("Awkward-Free", color = scheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onFinish) { Text("Skip", color = scheme.onSurfaceVariant) }
+                Text(stringResource(R.string.loc_onboarding_awkward_free), color = scheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onFinish) { Text(stringResource(R.string.loc_onboarding_skip), color = scheme.onSurfaceVariant) }
             }
             HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { index ->
                 val current = pages[index]
@@ -91,7 +94,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
                     }) {
                     Text(current.eyebrow, color = scheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Spacer(Modifier.height(10.dp))
-                    Text(current.title, color = scheme.onSurface, fontSize = 34.sp, lineHeight = 39.sp,
+                    Text(current.title, modifier = Modifier.semantics { heading() }, color = scheme.onSurface, fontSize = 34.sp, lineHeight = 39.sp,
                         letterSpacing = (-1).sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     Text(current.description, color = scheme.onSurfaceVariant, fontSize = 15.sp, lineHeight = 23.sp)
@@ -106,7 +109,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
                             if (index == page) scheme.primary else scheme.primary.copy(alpha = .20f), CircleShape))
                     }
                 }
-                if (page > 0) TextButton(onClick = { goTo(page - 1) }) { Text("Back") }
+                if (page > 0) TextButton(onClick = { goTo(page - 1) }) { Text(stringResource(R.string.loc_onboarding_back)) }
                 else Spacer(Modifier.height(48.dp))
             }
             Button(onClick = { if (page == pages.lastIndex) onFinish() else goTo(page + 1) },
@@ -169,18 +172,18 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
                     val collect = (3200 * value).roundToInt()
                     val pay = (750 * value).roundToInt()
                     IntroPanel {
-                        Text("NET BALANCE", color = soft, fontSize = 10.sp, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.loc_onboarding_net_balance), color = soft, fontSize = 10.sp, letterSpacing = 1.sp)
                         Text("+" + rupees(collect - pay), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 30.sp,
                             style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
                         HorizontalDivider(color = Color.White.copy(alpha = .14f))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text("To collect", color = soft, fontSize = 11.sp)
+                                Text(stringResource(R.string.loc_onboarding_to_collect), color = soft, fontSize = 11.sp)
                                 Text(rupees(collect), color = lime, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"))
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("To pay", color = soft, fontSize = 11.sp)
+                                Text(stringResource(R.string.loc_onboarding_to_pay), color = soft, fontSize = 11.sp)
                                 Text(rupees(pay), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"))
                             }
@@ -189,8 +192,8 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
                 }
                 1 -> {
                     IntroPanel {
-                        Text("Weekend dinner", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("₹1,800 · 3 equal shares", color = soft, fontSize = 12.sp)
+                        Text(stringResource(R.string.loc_onboarding_weekend_dinner), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.loc_onboarding_1_800_3_equal_shares), color = soft, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             repeat(3) { index ->
                                 Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = .22f))) {
@@ -200,7 +203,7 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(if (value >= .995f) "1 of 3 settled" else "0 of 3 settled", color = lime, fontSize = 11.sp)
-                            Text("₹600 each", color = Color.White, fontSize = 11.sp)
+                            Text(stringResource(R.string.loc_onboarding_600_each), color = Color.White, fontSize = 11.sp)
                         }
                     }
                 }
@@ -215,15 +218,15 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
                                 Icon(Icons.Outlined.Notifications, null, tint = Color(0xFF241D50), modifier = Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("Payment reminder", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Tomorrow · 9:00 AM", color = soft, fontSize = 11.sp)
+                                Text(stringResource(R.string.loc_onboarding_payment_reminder), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.loc_onboarding_tomorrow_9_00_am), color = soft, fontSize = 11.sp)
                             }
                         }
                         HorizontalDivider(color = Color.White.copy(alpha = .14f))
                         Column(Modifier.graphicsLayer { alpha = value; translationY = (1f - value) * 8.dp.toPx() }) {
-                            Text("₹750 to pay", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.loc_onboarding_750_to_pay), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
-                            Text("Review payment", color = lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.loc_onboarding_review_payment), color = lime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
