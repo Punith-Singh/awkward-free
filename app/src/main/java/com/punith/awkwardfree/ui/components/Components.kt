@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
@@ -88,42 +89,64 @@ private val AvatarTints = listOf(
         Text(name.trim().take(1).uppercase(), color = foreground, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
     }
 }
-@Composable internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
+@Composable
+internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     val today = LocalDate.now()
     val dueDate = runCatching { LocalDate.parse(d.date) }.getOrNull()
-    val isOverdue = !d.settled && dueDate?.isBefore(today) == true
-    val dueSoon = !d.settled && dueDate != null && !isOverdue && !dueDate.isAfter(today.plusDays(6))
-    Column(Modifier.fillMaxWidth().softCard(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    val overdue = !d.settled && dueDate?.isBefore(today) == true
+    val soon = !d.settled && dueDate != null && !overdue && !dueDate.isAfter(today.plusDays(6))
+    val status = when {
+        d.settled -> "Settled"
+        overdue -> "Overdue"
+        soon -> "Due soon"
+        else -> "Open"
+    }
+    val statusColor = when {
+        overdue -> scheme.error
+        d.settled -> scheme.primary
+        else -> scheme.onSurfaceVariant
+    }
+    val amount = money(if (d.settled) d.amount else d.remaining().toPlainString())
+    val direction = if (d.owedByMe) "You owe" else "Owed to you"
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Avatar(d.name)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(d.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(d.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!d.settled) Text(if (d.owedByMe) "You owe" else "Owed to you", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(d.name, color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.reason, color = scheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(8.dp))
-            Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = if (d.settled) MaterialTheme.colorScheme.onSurface else if (d.owedByMe) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 1)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-            when {
-                d.settled -> StatusChip("Settled", SuccessSoft, Success)
-                isOverdue -> StatusChip("Overdue · ${dateLabel(d.date)}", DangerSoft, Danger)
-                dueSoon -> StatusChip("Due soon · ${dateLabel(d.date)}", WarnSoft, Warn)
-                else -> StatusChip("Due ${dateLabel(d.date)}", Lavender, MaterialTheme.colorScheme.onPrimaryContainer)
+            Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(amount, color = if (d.settled) scheme.onSurface else if (d.owedByMe) scheme.error else scheme.primary,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold))
+                if (!d.settled) Text(direction, color = scheme.onSurfaceVariant, fontSize = 11.sp)
             }
         }
-        if (!d.settled && !d.owedByMe) Button(
-            onClick = onNudge,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEFEBFF), contentColor = VioletDark),
-            elevation = null
+        HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Remind", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(status, color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                if (!d.settled) Text(dateLabel(d.date), color = scheme.onSurfaceVariant, fontSize = 11.sp)
+            }
+            if (!d.settled && !d.owedByMe) {
+                TextButton(onClick = onNudge, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Remind", fontWeight = FontWeight.Medium)
+                }
+            } else {
+                Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
