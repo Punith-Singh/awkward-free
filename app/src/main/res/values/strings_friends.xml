@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="loc_friends_friends">Friends</string>
+    <string name="loc_friends_all_your_tabs_together_person_by_person">All your tabs together, person by person.</string>
+    <string name="loc_friends_find_a_friend">Find a friend</string>
+    <string name="loc_friends_search_friends">Search friends</string>
+    <string name="loc_friends_owed_to_you">Owed to you</string>
+    <string name="loc_friends_you_owe">You owe</string>
+    <string name="loc_friends_details">Details</string>
+    <string name="loc_friends_offset">Offset</string>
+    <string name="loc_friends_share_pdf_statement">Share PDF statement</string>
+    <string name="loc_friends_split_expenses">Split expenses</string>
+    <string name="loc_friends_remaining">Remaining</string>
+    <string name="loc_friends_record_offset">Record offset</string>
+    <string name="loc_friends_cancel">Cancel</string>
+    <string name="loc_friends_review_reminder">Review reminder</string>
+    <string name="loc_friends_review_and_edit_before_opening_whatsapp">Review and edit before opening WhatsApp.</string>
+    <string name="loc_friends_message">Message</string>
+    <string name="loc_friends_open_whatsapp">Open WhatsApp</string>
+    <string name="loc_friends_clear_search">Clear search</string>
+</resources>
