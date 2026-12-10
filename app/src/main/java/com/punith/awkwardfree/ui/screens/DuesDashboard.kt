@@ -308,15 +308,20 @@ internal fun balanceSummary(open: List<Due>, balances: DashboardBalances, today:
     }
 }
 
+@Composable
 private fun balanceDescription(target: DashboardBalances, summary: String): String {
-    val sign = when (target.net.signum()) {
-        1 -> "plus "
-        -1 -> "minus "
-        else -> ""
+    val description = when (target.net.signum()) {
+        1 -> R.string.balance_accessibility_positive
+        -1 -> R.string.balance_accessibility_negative
+        else -> R.string.balance_accessibility_zero
     }
-    return "Net balance $sign${money(target.net.abs().toPlainString())}. " +
-        "You're owed ${money(target.receivable.toPlainString())}. " +
-        "You owe ${money(target.payable.toPlainString())}. $summary."
+    return stringResource(
+        description,
+        money(target.net.abs().toPlainString()),
+        money(target.receivable.toPlainString()),
+        money(target.payable.toPlainString()),
+        summary,
+    )
 }
 
 @Composable
@@ -339,9 +344,9 @@ private fun AnimatedBalanceCard(
     }
 
     val status = when (target.net.signum()) {
-        1 -> "You’re ahead"
-        -1 -> "You owe more"
-        else -> "Balanced"
+        1 -> stringResource(R.string.balance_ahead)
+        -1 -> stringResource(R.string.balance_behind)
+        else -> stringResource(R.string.balance_balanced)
     }
     val statusColor = when (target.net.signum()) {
         1 -> Lime
@@ -357,6 +362,7 @@ private fun AnimatedBalanceCard(
     val shape = RoundedCornerShape(24.dp)
     val gradient = remember { Brush.linearGradient(listOf(Deep, Color(0xFF4B3BB5))) }
     val fontScale = LocalDensity.current.fontScale
+    val description = balanceDescription(target, summary)
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth()
@@ -374,7 +380,7 @@ private fun AnimatedBalanceCard(
                     center = Offset(size.width * .01f, size.height * 1.03f),
                 )
             }
-            .clearAndSetSemantics { contentDescription = balanceDescription(target, summary) }
+            .clearAndSetSemantics { contentDescription = description }
             .padding(18.dp),
     ) {
         val stacked = fontScale >= 1.3f || maxWidth < 260.dp
@@ -420,12 +426,12 @@ private fun AnimatedBalanceCard(
             if (stacked) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BalanceTile(
-                        "You’re owed", Icons.Outlined.CallReceived,
+                        stringResource(R.string.balance_receivable), Icons.Outlined.CallReceived,
                         digits(displayed.receivable, target.receivable), Lime,
                         target.receivable.signum() == 0, Modifier.fillMaxWidth(),
                     )
                     BalanceTile(
-                        "You owe", Icons.Outlined.CallMade,
+                        stringResource(R.string.common_you_owe), Icons.Outlined.CallMade,
                         digits(displayed.payable, target.payable), BalanceCoral,
                         target.payable.signum() == 0, Modifier.fillMaxWidth(),
                     )
@@ -436,12 +442,12 @@ private fun AnimatedBalanceCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     BalanceTile(
-                        "You’re owed", Icons.Outlined.CallReceived,
+                        stringResource(R.string.balance_receivable), Icons.Outlined.CallReceived,
                         digits(displayed.receivable, target.receivable), Lime,
                         target.receivable.signum() == 0, Modifier.weight(1f).fillMaxHeight(),
                     )
                     BalanceTile(
-                        "You owe", Icons.Outlined.CallMade,
+                        stringResource(R.string.common_you_owe), Icons.Outlined.CallMade,
                         digits(displayed.payable, target.payable), BalanceCoral,
                         target.payable.signum() == 0, Modifier.weight(1f).fillMaxHeight(),
                     )
