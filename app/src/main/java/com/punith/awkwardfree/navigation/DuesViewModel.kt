@@ -12,6 +12,8 @@ import com.punith.awkwardfree.data.Backup
 import com.punith.awkwardfree.data.DuePersistence
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.model.materializeMonthly
+import com.punith.awkwardfree.model.FormSavePlan
+import com.punith.awkwardfree.model.planFormSave
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,6 +94,146 @@ internal class DuesViewModel(
     private var restoring = false
     private var confirmedRecords: List<Due> = emptyList()
 
+    var formSaving by mutableStateOf(false)
+        private set
+    var formError by mutableStateOf<String?>(null)
+        private set
+    var formNotice by mutableStateOf<String?>(null)
+        private set
+    var formNoticeId by mutableStateOf<String?>(null)
+        private set
+
+    private data class FormWrite(val expected: List<Due>, val id: String?, val editing: Boolean, val split: Boolean)
+    private var uncertainWrite by mutableStateOf<FormWrite?>(null)
+    val formNeedsVerification: Boolean get() = uncertainWrite != null
+    val formBusy: Boolean get() = formSaving || formNeedsVerification
+
+    fun clearFormFeedback() {
+        if (!formBusy) formError = null
+    }
+
+    fun consumeFormNotice() {
+        formNotice = null
+        formNoticeId = null
+    }
+
+    private fun finishForm(write: FormWrite) {
+        formError = null
+        _error.value = null
+        selectedId = write.id
+        editing = false
+        duplicateOf = null
+        if (write.editing) {
+            screen = AppRoute.DETAILS
+        } else {
+            detailOrigin = AppRoute.HOME
+            screen = AppRoute.HOME
+            formNoticeId = write.id
+            formNotice = if (write.split) "Split added" else "Tab added"
+        }
+    }
+
+    // Unlike optimistic mutations, form writes leave the draft visible until durable success.
+    fun submitForm(entries: List<Due>, editExisting: Boolean = false): Boolean {
+        if (formBusy || screen !in setOf(AppRoute.ADD, AppRoute.SPLIT)) return false
+        if (!_ready.value || restoring) {
+            formError = "Records are not ready. Please retry."
+            return false
+        }
+        formSaving = true
+        formError = null
+        val requestedGeneration = generation
+        val isSplit = screen == AppRoute.SPLIT
+        val id = if (isSplit) null else entries.singleOrNull()?.id
+        val queued = commands.trySend {
+            try {
+                if (requestedGeneration != generation) {
+                    formError = "An earlier save failed. Review your draft and retry."
+                    return@trySend
+                }
+                when (val plan = planFormSave(_dues.value, entries, editExisting, LocalDate.now())) {
+                    FormSavePlan.Conflict -> formError = "These records have changed or were already saved with different details. Review your dues before retrying."
+                    FormSavePlan.AlreadySaved -> finishForm(FormWrite(_dues.value, id, editExisting, isSplit))
+                    is FormSavePlan.Write -> {
+                        val write = FormWrite(plan.records, id, editExisting, isSplit)
+                        try {
+                            repository.save(write.expected)
+                            confirmedRecords = write.expected
+                            _dues.value = write.expected
+                            revision++
+                            finishForm(write)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            reportFailure("Save form", failure)
+                            uncertainWrite = write
+                            verifyFormWrite(write)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                reportFailure("Prepare form", failure)
+                formError = "Could not prepare this tab. Review the details and retry."
+            } finally {
+                formSaving = false
+            }
+        }
+        if (queued.isFailure) {
+            formSaving = false
+            formError = "Could not queue the save. Please retry."
+            return false
+        }
+        return true
+    }
+
+    private suspend fun verifyFormWrite(write: FormWrite) {
+        try {
+            val records = repository.readPersisted()
+            confirmedRecords = records
+            _dues.value = records
+            revision++
+            uncertainWrite = null
+            if (records == write.expected) finishForm(write)
+            else formError = "Your changes were not confirmed. Your draft is still here; review it and try again."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            reportFailure("Verify form save", failure)
+            formError = "Could not verify the save. Check storage before submitting again."
+        }
+    }
+
+    fun retryFormVerification() {
+        val write = uncertainWrite ?: return
+        if (formSaving) return
+        formSaving = true
+        if (commands.trySend {
+                try {
+                    verifyFormWrite(write)
+                } finally {
+                    formSaving = false
+                }
+            }.isFailure
+        ) {
+            formSaving = false
+            formError = "Could not queue verification. Please retry."
+        }
+    }
+
+    fun leaveUnverifiedForm() {
+        if (formSaving || uncertainWrite == null) return
+        uncertainWrite = null
+        formError = null
+        editing = false
+        duplicateOf = null
+        selectedId = null
+        screen = AppRoute.HOME
+        _ready.value = false
+        refresh()
+    }
+
     fun enqueueIO(action: suspend () -> Unit) {
         if (commands.trySend { action() }.isFailure) {
             _error.value = "Could not queue the operation. Please retry."
@@ -157,7 +299,7 @@ internal class DuesViewModel(
     }
 
     fun update(items: List<Due>, onSaved: () -> Unit = {}): Boolean {
-        if (!_ready.value || restoring) {
+        if (!_ready.value || restoring || formBusy) {
             _error.value = "Records are not ready. Please retry when loading finishes."
             return false
         }
@@ -189,7 +331,7 @@ internal class DuesViewModel(
     }
 
     fun restore(backup: Backup, onResult: (Boolean) -> Unit) {
-        if (!_ready.value || restoring) {
+        if (!_ready.value || restoring || formBusy) {
             _error.value = "Records are not ready. Please retry when loading finishes."
             onResult(false)
             return

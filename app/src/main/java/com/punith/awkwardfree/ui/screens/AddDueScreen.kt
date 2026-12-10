@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.*
+import com.punith.awkwardfree.ui.components.DiscardChangesDialog
+import java.util.UUID
 import com.punith.awkwardfree.util.*
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -53,13 +56,17 @@ internal fun AddScreen(
     back: () -> Unit,
     duplicating: Boolean = false,
     split: () -> Unit = {},
+    saving: Boolean = false,
+    saveError: String? = null,
     save: (Due) -> Unit,
 ) {
+    val draftId = rememberSaveable(existing?.id) { existing?.id ?: UUID.randomUUID().toString() }
+    val initialDate = rememberSaveable(existing?.id) { existing?.date ?: LocalDate.now().toString() }
     var name by rememberSaveable(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
     var amount by rememberSaveable(existing?.id) { mutableStateOf(existing?.amount.orEmpty()) }
     var reason by rememberSaveable(existing?.id) { mutableStateOf(existing?.reason.orEmpty()) }
     var date by rememberSaveable(existing?.id) {
-        mutableStateOf(existing?.date ?: LocalDate.now().toString())
+        mutableStateOf(initialDate)
     }
     var phone by rememberSaveable(existing?.id) { mutableStateOf(existing?.phone.orEmpty()) }
     var owedByMe by rememberSaveable(existing?.id) { mutableStateOf(existing?.owedByMe ?: false) }
@@ -148,17 +155,40 @@ internal fun AddScreen(
         else -> "Edit tab"
     }
 
+    val initial = TabFormSnapshot(
+        existing?.name.orEmpty(), existing?.amount.orEmpty(), existing?.reason.orEmpty(),
+        initialDate, existing?.phone.orEmpty(), existing?.owedByMe ?: false, existing?.repeatMonthly ?: false,
+    )
+    val current = TabFormSnapshot(name, amount, reason, date, phone, owedByMe, repeatMonthly)
+    val dirty = current != initial
+    var discardTarget by rememberSaveable(existing?.id) { mutableStateOf<String?>(null) }
+    fun requestExit(toSplit: Boolean = false) {
+        if (saving) return
+        if (dirty) discardTarget = if (toSplit) "split" else "back"
+        else if (toSplit) split() else back()
+    }
+    BackHandler { requestExit() }
+    discardTarget?.let { target ->
+        DiscardChangesDialog(
+            onKeep = { discardTarget = null },
+            onDiscard = {
+                discardTarget = null
+                if (target == "split") split() else back()
+            },
+        )
+    }
+
     Column(Modifier.fillMaxSize().background(scheme.surface).imePadding()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = { requestExit() }, enabled = !saving, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Go back")
             }
             Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (isNew) {
-                TextButton(onClick = split, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = { requestExit(toSplit = true) }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Split expense", fontWeight = FontWeight.Medium)
@@ -375,13 +405,16 @@ internal fun AddScreen(
             if (submitted && !valid) {
                 Text("Check the highlighted fields before saving.", color = scheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
+                enabled = !saving,
                 onClick = {
+                    if (saving) return@Button
                     submitted = true
                     if (phoneProblem != null) showMore = true
                     if (valid && amountValue != null && selectedDate != null) {
                         focusManager.clearFocus()
-                        val source = existing ?: Due(name = "", amount = "", reason = "", date = date)
+                        val source = existing ?: Due(id = draftId, name = "", amount = "", reason = "", date = date)
                         save(
                             source.copy(
                                 name = name.trim(),
@@ -399,7 +432,7 @@ internal fun AddScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text(if (isNew || duplicating) "Create tab" else "Save changes", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(if (saving) "Saving…" else if (isNew || duplicating) "Create tab" else "Save changes", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
     }

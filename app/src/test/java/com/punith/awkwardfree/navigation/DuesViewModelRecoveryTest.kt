@@ -164,4 +164,127 @@ class DuesViewModelRecoveryTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun repeatedFormSubmissionWritesOnceAndNavigatesOnlyAfterSuccess() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(original))
+        val model = DuesViewModel(persistence)
+        try {
+            runCurrent()
+            model.screen = AppRoute.ADD
+            assertTrue(model.submitForm(listOf(added)))
+            assertTrue(model.formSaving)
+            assertEquals(AppRoute.ADD, model.screen)
+            assertEquals(listOf(original), model.dues.value)
+            assertFalse(model.submitForm(listOf(added)))
+            assertFalse(model.update(listOf(added)))
+            runCurrent()
+            assertEquals(1, persistence.saves)
+            assertEquals(listOf(added, original), model.dues.value)
+            assertEquals(AppRoute.HOME, model.screen)
+            assertEquals("Tab added", model.formNotice)
+            assertFalse(model.formBusy)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun failedFormSaveKeepsFormOpenAndCanRetrySameDraft() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(original))
+        val model = DuesViewModel(persistence)
+        try {
+            runCurrent()
+            model.screen = AppRoute.ADD
+            persistence.failNextSave = true
+            assertTrue(model.submitForm(listOf(added)))
+            runCurrent()
+            assertEquals(AppRoute.ADD, model.screen)
+            assertEquals(listOf(original), model.dues.value)
+            assertNotNull(model.formError)
+            assertNull(model.formNotice)
+            assertFalse(model.formBusy)
+            assertTrue(model.submitForm(listOf(added)))
+            runCurrent()
+            assertEquals(2, persistence.saves)
+            assertEquals(listOf(added, original), persistence.records)
+            assertEquals(AppRoute.HOME, model.screen)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun uncertainCommitBlocksResubmissionUntilVerifiedWithoutWritingAgain() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(original))
+        val model = DuesViewModel(persistence)
+        try {
+            runCurrent()
+            model.screen = AppRoute.ADD
+            persistence.failAfterCommit = true
+            persistence.failRead = true
+            model.submitForm(listOf(added))
+            runCurrent()
+            assertTrue(model.formNeedsVerification)
+            assertEquals(AppRoute.ADD, model.screen)
+            assertFalse(model.submitForm(listOf(added)))
+            assertEquals(1, persistence.saves)
+            persistence.failRead = false
+            model.retryFormVerification()
+            runCurrent()
+            assertEquals(1, persistence.saves)
+            assertEquals(AppRoute.HOME, model.screen)
+            assertEquals(listOf(added, original), model.dues.value)
+            assertFalse(model.formBusy)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun replayOfCommittedDraftAfterRecreationDoesNotCreateDuplicates() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(added, original))
+        val model = DuesViewModel(persistence, SavedStateHandle(mapOf("screen" to "ADD")))
+        try {
+            runCurrent()
+            assertTrue(model.submitForm(listOf(added)))
+            runCurrent()
+            assertEquals(0, persistence.saves)
+            assertEquals(AppRoute.HOME, model.screen)
+            assertEquals(listOf(added, original), model.dues.value)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun splitSubmissionIsAtomicAndRejectsSecondTap() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val persistence = FakePersistence(listOf(original))
+        val model = DuesViewModel(persistence)
+        try {
+            runCurrent()
+            model.screen = AppRoute.SPLIT
+            val entries = listOf(added.copy(splitGroupId = "group"), added.copy(id = "other", splitGroupId = "group"))
+            assertTrue(model.submitForm(entries))
+            assertFalse(model.submitForm(entries))
+            runCurrent()
+            assertEquals(1, persistence.saves)
+            assertEquals(entries + original, persistence.records)
+            assertEquals("Split added", model.formNotice)
+            assertNull(model.formNoticeId)
+            assertEquals(AppRoute.HOME, model.screen)
+        } finally {
+            model.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
 }
