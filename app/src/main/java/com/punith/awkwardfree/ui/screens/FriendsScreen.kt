@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.punith.awkwardfree.R
+
 import com.punith.awkwardfree.util.reportFailure
 
 import android.content.Intent
@@ -61,8 +64,8 @@ import java.util.Locale
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Friends", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("All your tabs together, person by person.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.loc_friends_friends), color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.loc_friends_all_your_tabs_together_person_by_person), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (groups.isNotEmpty()) item {
@@ -73,10 +76,10 @@ import java.util.Locale
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = if (query.isNotBlank()) {
-                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.loc_friends_clear_search)) } }
                 } else null,
-                placeholder = { Text("Find a friend") },
-                label = { Text("Search friends") },
+                placeholder = { Text(stringResource(R.string.loc_friends_find_a_friend)) },
+                label = { Text(stringResource(R.string.loc_friends_search_friends)) },
                 shape = RoundedCornerShape(16.dp),
             )
             Spacer(Modifier.height(8.dp))
@@ -153,11 +156,11 @@ import java.util.Locale
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Owed to you", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                            Text(stringResource(R.string.loc_friends_owed_to_you), color = scheme.onSurfaceVariant, fontSize = 11.sp)
                             Text(money(receivable.toPlainString()), color = scheme.primary, fontWeight = FontWeight.Medium)
                         }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                            Text("You owe", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                            Text(stringResource(R.string.loc_friends_you_owe), color = scheme.onSurfaceVariant, fontSize = 11.sp)
                             Text(money(payable.toPlainString()), color = scheme.error, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -171,7 +174,7 @@ import java.util.Locale
                         }
                     } else {
                         FilledTonalButton(onClick = { details(first) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
-                            Text("Details")
+                            Text(stringResource(R.string.loc_friends_details))
                         }
                     }
                     Box {
@@ -179,16 +182,16 @@ import java.util.Locale
                             Icon(Icons.Outlined.MoreHoriz, "More actions for ${first.name}")
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Details") }, onClick = { menuOpen = false; details(first) })
-                            if (canOffset) DropdownMenuItem(text = { Text("Offset") }, onClick = { menuOpen = false; pendingOffset = first })
-                            DropdownMenuItem(text = { Text("Share PDF statement") }, onClick = { menuOpen = false; shareStatement() })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.loc_friends_details)) }, onClick = { menuOpen = false; details(first) })
+                            if (canOffset) DropdownMenuItem(text = { Text(stringResource(R.string.loc_friends_offset)) }, onClick = { menuOpen = false; pendingOffset = first })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.loc_friends_share_pdf_statement)) }, onClick = { menuOpen = false; shareStatement() })
                         }
                     }
                 }
             }
         }
         if (splits.isNotEmpty()) item {
-            Text("Split expenses", color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Text(stringResource(R.string.loc_friends_split_expenses), color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
         }
         items(splits, key = { "split:" + it.first().splitGroupId }) { group ->
             val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (due.settled) BigDecimal.ZERO else due.remaining() }
@@ -208,7 +211,7 @@ import java.util.Locale
                     }
                     Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End) {
                         Text(money(total.toPlainString()), fontWeight = FontWeight.SemiBold)
-                        Text("Remaining", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                        Text(stringResource(R.string.loc_friends_remaining), color = scheme.onSurfaceVariant, fontSize = 11.sp)
                     }
                     Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
@@ -220,15 +223,15 @@ import java.util.Locale
         friendBalance(due, dues)?.let { balance ->
             AlertDialog(onDismissRequest = { pendingOffset = null }, title = { Text("Offset tabs with ${due.name}?") },
                 text = { Text("Record ${money(balance.owedToMe.min(balance.iOwe).toPlainString())} against tabs in each direction, oldest first. This does not transfer money. Confirm only if you both agreed.") },
-                confirmButton = { TextButton(onClick = { onOffset(due); pendingOffset = null }) { Text("Record offset") } },
-                dismissButton = { TextButton(onClick = { pendingOffset = null }) { Text("Cancel") } })
+                confirmButton = { TextButton(onClick = { onOffset(due); pendingOffset = null }) { Text(stringResource(R.string.loc_friends_record_offset)) } },
+                dismissButton = { TextButton(onClick = { pendingOffset = null }) { Text(stringResource(R.string.loc_friends_cancel)) } })
         }
     }
     pendingReminder?.let { group ->
-        AlertDialog(onDismissRequest = { pendingReminder = null }, title = { Text("Review reminder") },
+        AlertDialog(onDismissRequest = { pendingReminder = null }, title = { Text(stringResource(R.string.loc_friends_review_reminder)) },
             text = { Column {
-                Text("Review and edit before opening WhatsApp.")
-                OutlinedTextField(value = message, onValueChange = { message = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text("Message") })
+                Text(stringResource(R.string.loc_friends_review_and_edit_before_opening_whatsapp))
+                OutlinedTextField(value = message, onValueChange = { message = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text(stringResource(R.string.loc_friends_message)) })
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             } },
             confirmButton = { TextButton(onClick = {
@@ -240,7 +243,7 @@ import java.util.Locale
                     onGroupOpened(group.map { it.id }.toSet())
                     pendingReminder = null
                 } catch (failure: Exception) { reportFailure("Open group reminder", failure); error = "Couldn’t open WhatsApp." }
-            }) { Text("Open WhatsApp") } },
-            dismissButton = { TextButton(onClick = { pendingReminder = null }) { Text("Cancel") } })
+            }) { Text(stringResource(R.string.loc_friends_open_whatsapp)) } },
+            dismissButton = { TextButton(onClick = { pendingReminder = null }) { Text(stringResource(R.string.loc_friends_cancel)) } })
     }
 }
