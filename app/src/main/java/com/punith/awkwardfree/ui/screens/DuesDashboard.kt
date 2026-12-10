@@ -144,7 +144,11 @@ import java.time.LocalDate
                         onClick = { filter = option },
                         modifier = Modifier.heightIn(min = 48.dp),
                         label = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                Modifier.clearAndSetSemantics { contentDescription = "$option  $count" },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Text(option, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 Text(
                                     count.toString(),
