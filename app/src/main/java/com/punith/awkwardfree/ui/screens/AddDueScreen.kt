@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.punith.awkwardfree.model.*
 import com.punith.awkwardfree.ui.components.DiscardChangesDialog
+import com.punith.awkwardfree.ui.components.Avatar
 import java.util.UUID
 import com.punith.awkwardfree.util.*
 import java.math.BigDecimal
@@ -58,6 +59,7 @@ internal fun AddScreen(
     split: () -> Unit = {},
     saving: Boolean = false,
     saveError: String? = null,
+    existingDues: List<Due> = emptyList(),
     save: (Due) -> Unit,
 ) {
     val draftId = rememberSaveable(existing?.id) { existing?.id ?: UUID.randomUUID().toString() }
@@ -266,6 +268,35 @@ internal fun AddScreen(
                     null
                 },
             )
+            if (isNew) {
+                val suggestions = remember(existingDues, name, phone) { savedContactSuggestions(existingDues, name, phone) }
+                if (suggestions.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("Saved contacts", color = scheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        suggestions.forEach { saved ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !saving) {
+                                    name = saved.name
+                                    phone = saved.phone
+                                    contactMessage = "Saved contact selected."
+                                }.heightIn(min = 48.dp).padding(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Avatar(saved.name)
+                                Column(Modifier.weight(1f)) {
+                                    Text(saved.name, fontWeight = FontWeight.Medium)
+                                    Text("+${saved.phone}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
             if (contactMessage.isNotBlank()) {
                 Text(contactMessage, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }

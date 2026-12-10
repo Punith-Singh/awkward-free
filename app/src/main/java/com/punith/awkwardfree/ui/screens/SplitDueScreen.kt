@@ -36,6 +36,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.model.splitShares
+import com.punith.awkwardfree.model.savedContactSuggestions
+import com.punith.awkwardfree.ui.components.Avatar
 import com.punith.awkwardfree.model.SplitFormSnapshot
 import com.punith.awkwardfree.model.splitEntryId
 import com.punith.awkwardfree.ui.components.DiscardChangesDialog
@@ -88,19 +90,20 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
             } catch (failure: Exception) { reportFailure("Read split contact", failure); error = "Could not read contact. Enter their details manually." }
         }
     }
-    val savedPeople = existingDues.filter { it.name.isNotBlank() && normalizePhone(it.phone) != null }
-        .distinctBy { it.name.trim().lowercase(Locale.ROOT) to normalizePhone(it.phone) }
-
     val scheme = MaterialTheme.colorScheme
     var step by rememberSaveable { mutableIntStateOf(0) }
     var phoneEditor by rememberSaveable { mutableIntStateOf(-1) }
     val total = amount.toBigDecimalOrNull()
-    val participantCount = people.size + if (includeMe) 1 else 0
-    val equalEstimate = if (mode == "Equal" && total != null && total.signum() > 0 && participantCount > 0) {
-        total.divide(BigDecimal(participantCount), 2, java.math.RoundingMode.HALF_UP)
-    } else {
-        null
+    val shareInputs = (if (includeMe) listOf(myShare) else emptyList()) + people.map { it.share }
+    val exactShares = remember(total, mode, shareInputs) {
+        if (total == null || total.signum() <= 0 || total.scale() > 2 || total > BigDecimal("10000000") || shareInputs.isEmpty()) {
+            null
+        } else {
+            runCatching { splitShares(total, mode, shareInputs) }.getOrNull()
+        }
     }
+    val myExactShare = if (includeMe) exactShares?.firstOrNull() else null
+    val friendExactShares = if (includeMe) exactShares?.drop(1) else exactShares
     val initial = SplitFormSnapshot("", "", initialDate, "Equal", false, "", true, 0, List(2) { Triple("", "", "") })
     val current = SplitFormSnapshot(
         amount, reason, dueDateText, mode, includeMe, myShare, paidByMe, payerIndex,
@@ -206,11 +209,10 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                         Text("Bill total", color = scheme.onSurfaceVariant, fontSize = 12.sp)
                         Text(money(amount), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    if (equalEstimate != null) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Approx. per person", color = scheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text(money(equalEstimate.toPlainString()), fontWeight = FontWeight.SemiBold)
-                        }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text(if (paidByMe) "To collect" else "You owe", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                        val recorded = if (paidByMe) friendExactShares?.fold(BigDecimal.ZERO, BigDecimal::add) else myExactShare
+                        Text(recorded?.let { money(it.toPlainString()) } ?: "—", color = if (paidByMe) scheme.primary else scheme.error, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Text("Split method", fontSize = 13.sp, color = scheme.onSurfaceVariant)
@@ -218,6 +220,9 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeMe, onCheckedChange = { includeMe = it; error = "" }, enabled = paidByMe)
                     Text("Include my share", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                }
+                if (includeMe && myExactShare != null) {
+                    Text("Your share · " + money(myExactShare.toPlainString()), color = scheme.primary, fontWeight = FontWeight.Medium, fontSize = 13.sp)
                 }
                 if (includeMe && mode != "Equal") {
                     OutlinedTextField(
@@ -276,13 +281,19 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                                 )
                                 Text("Indian mobiles default to +91.", style = MaterialTheme.typography.bodySmall)
                             }
-                            if (person.name.isNotBlank()) {
-                                savedPeople.filter { it.name.contains(person.name, ignoreCase = true) && (it.name != person.name || it.phone != person.phone) }
-                                    .take(3).forEach { saved ->
-                                        TextButton(onClick = { people[index] = person.copy(name = saved.name, phone = saved.phone) }) {
-                                            Text("Use ${saved.name} · +${normalizePhone(saved.phone)}")
-                                        }
-                                    }
+                            savedContactSuggestions(existingDues, person.name, person.phone).forEach { saved ->
+                                TextButton(onClick = { people[index] = person.copy(name = saved.name, phone = saved.phone) }) {
+                                    Text("Use ${saved.name} · +${saved.phone}")
+                                }
+                            }
+                            friendExactShares?.getOrNull(index)?.let { share ->
+                                Row(
+                                    Modifier.fillMaxWidth().background(scheme.primaryContainer.copy(alpha = .45f), RoundedCornerShape(10.dp)).padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("Exact share", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                                    Text(money(share.toPlainString()), color = scheme.onSurface, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                             if (mode != "Equal") {
                                 OutlinedTextField(
@@ -373,14 +384,29 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                     if (paidByMe) "A separate tab will be created for each friend." else "One tab will record your share owed to the payer.",
                     color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
-                Column(Modifier.weight(1f, fill = false).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                val recordedTotal = entries.fold(BigDecimal.ZERO) { sum, entry -> sum + entry.totalValue }
+                Column(
+                    Modifier.fillMaxWidth().background(scheme.primaryContainer, RoundedCornerShape(14.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(if (paidByMe) "Total to collect" else "You owe", color = scheme.onPrimaryContainer, fontSize = 12.sp)
+                    Text(money(recordedTotal.toPlainString()), color = scheme.onPrimaryContainer, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${entries.size} ${if (entries.size == 1) "tab" else "tabs"} · Bill total ${money(amount)}", color = scheme.onPrimaryContainer, fontSize = 12.sp)
+                    if (myExactShare != null) Text("Your share: ${money(myExactShare.toPlainString())}", color = scheme.onPrimaryContainer, fontSize = 12.sp)
+                }
+                Column(Modifier.weight(1f, fill = false).heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                     entries.forEach { entry ->
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(entry.name, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                            Text(money(entry.amount), color = scheme.primary, fontWeight = FontWeight.SemiBold)
+                            Avatar(entry.name)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.name, fontWeight = FontWeight.Medium)
+                                Text(if (entry.owedByMe) "You owe" else "Owes you", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                            }
+                            Text(money(entry.amount), color = if (entry.owedByMe) scheme.error else scheme.primary, fontWeight = FontWeight.SemiBold)
                         }
                         HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
                     }

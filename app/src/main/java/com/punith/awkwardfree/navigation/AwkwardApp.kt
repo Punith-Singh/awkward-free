@@ -10,6 +10,9 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -314,7 +317,7 @@ import com.punith.awkwardfree.util.reportFailure
                         if (model.editing) selected else model.duplicateOf,
                         { back() }, model.duplicateOf != null,
                         { model.clearFormFeedback(); model.screen = AppRoute.SPLIT },
-                        saving = model.formBusy, saveError = model.formError,
+                        saving = model.formBusy, saveError = model.formError, existingDues = dues,
                     ) { due -> model.submitForm(listOf(due), model.editing) }
                 }
                 AppRoute.SETTINGS -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
@@ -376,10 +379,12 @@ internal fun BottomBar(
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(26.dp)
+    val haptic = LocalHapticFeedback.current
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val glassFill = Brush.verticalGradient(
         listOf(
-            scheme.surface.copy(alpha = .88f),
-            scheme.surfaceContainerHigh.copy(alpha = .80f),
+            scheme.surface.copy(alpha = .96f),
+            scheme.surfaceContainerHigh.copy(alpha = .92f),
         ),
     )
     val glassEdge = Brush.verticalGradient(
@@ -394,7 +399,7 @@ internal fun BottomBar(
     ) {
         Row(
             Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = if (largeText) 70.dp else 60.dp)
                 .shadow(4.dp, shape, clip = false)
                 .clip(shape)
                 .background(glassFill)
@@ -414,7 +419,10 @@ internal fun BottomBar(
                 if (route == AppRoute.ADD) {
                     Box(
                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = onAdd)
+                            .clickable(role = Role.Button, onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onAdd()
+                            })
                             .semantics { contentDescription = "Add a due" },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -427,19 +435,41 @@ internal fun BottomBar(
                     }
                 } else {
                     val selected = screen == route
-                    val color = if (selected) scheme.primary else scheme.onSurfaceVariant
+                    val color by animateColorAsState(
+                        if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        label = "navigation tint",
+                    )
+                    val indicator by animateColorAsState(
+                        if (selected) scheme.primaryContainer else Color.Transparent,
+                        label = "navigation indicator",
+                    )
+                    val iconScale by animateFloatAsState(
+                        if (selected) 1.06f else 1f,
+                        animationSpec = spring(),
+                        label = "navigation icon scale",
+                    )
                     Column(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
-                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(route) }),
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                            .selectable(selected = selected, role = Role.Tab, onClick = {
+                                if (!selected) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                                onSelect(route)
+                            }).padding(vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                        Box(
+                            Modifier.size(width = 38.dp, height = 26.dp).background(indicator, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp).scale(iconScale))
+                        }
                         Spacer(Modifier.height(3.dp))
                         Text(
                             label, color = color, fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
+                            maxLines = if (largeText) 2 else 1,
                         )
                     }
                 }

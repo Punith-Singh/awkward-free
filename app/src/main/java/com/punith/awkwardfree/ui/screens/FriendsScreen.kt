@@ -10,6 +10,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.punith.awkwardfree.util.createFriendStatement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +46,8 @@ import java.util.Locale
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    var query by rememberSaveable { mutableStateOf("") }
     var pendingReminder by remember { mutableStateOf<List<Due>?>(null) }
     var message by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -46,75 +55,164 @@ import java.util.Locale
     val groups = dues.filterNot { it.settled }.groupBy { due ->
         normalizePhone(due.phone)?.let { "${due.name.trim().lowercase(Locale.ROOT)}:$it" } ?: "entry:${due.id}"
     }.values.sortedBy { it.first().name.lowercase(Locale.ROOT) }
+    val visibleGroups = groups.filter { group -> query.isBlank() || group.first().name.contains(query.trim(), ignoreCase = true) }
     val splits = dues.filter { it.splitGroupId.isNotBlank() }.groupBy { it.splitGroupId }.values.filter { group -> group.any { !it.settled } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Friends", color = MaterialTheme.colorScheme.onSurface, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 Text("All your tabs together, person by person.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (groups.isNotEmpty()) item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = if (query.isNotBlank()) {
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Clear search") } }
+                } else null,
+                placeholder = { Text("Find a friend") },
+                label = { Text("Search friends") },
+                shape = RoundedCornerShape(16.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("${visibleGroups.size} ${if (visibleGroups.size == 1) "person" else "people"}",
+                color = scheme.onSurfaceVariant, fontSize = 12.sp)
+        }
         if (groups.isEmpty()) item { EmptyCard("Your people, all in one place", "Add a tab and your friends’ balances will appear here.") }
-        items(groups, key = { it.first().id }) { group ->
+        else if (visibleGroups.isEmpty()) item { EmptyCard("No matching friends", "Try another name.") }
+        items(visibleGroups, key = { it.first().id }) { group ->
             val first = group.first()
             val incoming = group.filterNot { it.owedByMe }
             val receivable = incoming.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
             val payable = group.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
             val net = receivable - payable
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val canOffset = receivable.signum() > 0 && payable.signum() > 0 && normalizePhone(first.phone) != null
+            var menuOpen by remember { mutableStateOf(false) }
+            fun remind() {
+                if (incoming.size == 1) {
+                    nudge(incoming.first())
+                } else if (incoming.isNotEmpty()) {
+                    val lines = incoming.joinToString("\n") { "• ${it.reason}: ${money(it.remaining().toPlainString())}" }
+                    val payment = if (upi.isNotBlank()) {
+                        val aggregate = incoming.first().copy(amount = receivable.toPlainString(), paidAmount = "0.00", reason = "Shared tabs")
+                        "\n\nPay via UPI: ${upiLink(upi, aggregate)}\nUPI ID: $upi"
+                    } else ""
+                    message = "Hi ${first.name}, just a friendly reminder about these tabs:\n$lines\nTotal: ${money(receivable.toPlainString())}$payment"
+                    error = ""
+                    pendingReminder = incoming
+                }
+            }
+            fun shareStatement() {
+                val snapshot = group.toList()
+                scope.launch {
+                    try {
+                        val uri = withContext(Dispatchers.IO) { createFriendStatement(context, snapshot) }
+                        val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, "Share statement"))
+                    } catch (failure: Exception) {
+                        reportFailure("Share friend statement", failure)
+                        Toast.makeText(context, "Couldn’t create or share the statement.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().softCard(RoundedCornerShape(18.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { details(first) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Avatar(first.name)
-                    Column(Modifier.weight(1f)) {
-                        Text(first.name, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
-                        Text("${group.size} open ${if (group.size == 1) "tab" else "tabs"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(first.name, color = scheme.onSurface, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${group.size} open ${if (group.size == 1) "tab" else "tabs"}", color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(if (net.signum() > 0) "+${money(net.toPlainString())}" else if (net.signum() < 0) "−${money(net.abs().toPlainString())}" else money("0"), color = if (net.signum() < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
-                        Text(if (net.signum() > 0) "Owes you" else if (net.signum() < 0) "You owe" else "Balanced", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End) {
+                        Text(
+                            if (net.signum() > 0) "+${money(net.toPlainString())}" else if (net.signum() < 0) "−${money(net.abs().toPlainString())}" else money("0"),
+                            color = if (net.signum() < 0) scheme.error else if (net.signum() > 0) scheme.primary else scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(if (net.signum() > 0) "Owes you" else if (net.signum() < 0) "You owe" else "Balanced",
+                            color = scheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                     }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (incoming.isNotEmpty()) TextButton(onClick = {
-                        if (incoming.size == 1) nudge(incoming.first())
-                        else {
-                            val lines = incoming.joinToString("\n") { "• ${it.reason}: ${money(it.remaining().toPlainString())}" }
-                            val payment = if (upi.isNotBlank()) {
-                                val aggregate = incoming.first().copy(amount = receivable.toPlainString(), paidAmount = "0.00", reason = "Shared tabs")
-                                "\n\nPay via UPI: ${upiLink(upi, aggregate)}\nUPI ID: $upi"
-                            } else ""
-                            message = "Hi ${first.name}, just a friendly reminder about these tabs:\n$lines\nTotal: ${money(receivable.toPlainString())}$payment"
-                            error = ""
-                            pendingReminder = incoming
+                if (receivable.signum() > 0 && payable.signum() > 0) {
+                    Row(
+                        Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(12.dp)).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Owed to you", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                            Text(money(receivable.toPlainString()), color = scheme.primary, fontWeight = FontWeight.Medium)
                         }
-                    }) { Text(if (incoming.size > 1) "Remind all" else "Remind") }
-                    if (receivable.signum() > 0 && payable.signum() > 0 && normalizePhone(first.phone) != null) {
-                        TextButton(onClick = { pendingOffset = first }) { Text("Offset") }
-                    }
-                    TextButton(onClick = { details(first) }) { Text("Details") }
-                }
-                TextButton(onClick = {
-                    val snapshot = group.toList()
-                    scope.launch {
-                        try {
-                            val uri = withContext(Dispatchers.IO) { createFriendStatement(context, snapshot) }
-                            val send = Intent(Intent.ACTION_SEND).setType("application/pdf")
-                                .putExtra(Intent.EXTRA_STREAM, uri)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            context.startActivity(Intent.createChooser(send, "Share statement"))
-                        } catch (failure: Exception) { reportFailure("Share friend statement", failure);
-                            Toast.makeText(context, "Couldn’t create or share the statement.", Toast.LENGTH_LONG).show()
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text("You owe", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                            Text(money(payable.toPlainString()), color = scheme.error, fontWeight = FontWeight.Medium)
                         }
                     }
-                }) { Text("Share PDF statement") }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (incoming.isNotEmpty()) {
+                        FilledTonalButton(onClick = ::remind, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Outlined.ChatBubbleOutline, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (incoming.size > 1) "Remind all" else "Remind")
+                        }
+                    } else {
+                        FilledTonalButton(onClick = { details(first) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                            Text("Details")
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.MoreHoriz, "More actions for ${first.name}")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Details") }, onClick = { menuOpen = false; details(first) })
+                            if (canOffset) DropdownMenuItem(text = { Text("Offset") }, onClick = { menuOpen = false; pendingOffset = first })
+                            DropdownMenuItem(text = { Text("Share PDF statement") }, onClick = { menuOpen = false; shareStatement() })
+                        }
+                    }
+                }
             }
         }
-        if (splits.isNotEmpty()) item { Text("Split expenses", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+        if (splits.isNotEmpty()) item {
+            Text("Split expenses", color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        }
         items(splits, key = { "split:" + it.first().splitGroupId }) { group ->
             val total = group.fold(BigDecimal.ZERO) { sum, due -> sum + if (due.settled) BigDecimal.ZERO else due.remaining() }
-            OutlinedButton(onClick = { openSplit(group.first().splitGroupId) }, modifier = Modifier.fillMaxWidth()) {
-                Text("${group.first().reason} · ${money(total.toPlainString())} remaining · ${group.count { it.settled }} of ${group.size} settled")
+            val settled = group.count { it.settled }
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable { openSplit(group.first().splitGroupId) }.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(38.dp).background(scheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Group, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(group.first().reason, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("$settled of ${group.size} settled", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                    Column(Modifier.weight(.8f), horizontalAlignment = Alignment.End) {
+                        Text(money(total.toPlainString()), fontWeight = FontWeight.SemiBold)
+                        Text("Remaining", color = scheme.onSurfaceVariant, fontSize = 11.sp)
+                    }
+                    Icon(Icons.Outlined.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                }
+                LinearProgressIndicator(progress = { settled.toFloat() / group.size }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape))
             }
         }
     }

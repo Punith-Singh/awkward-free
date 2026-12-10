@@ -2,6 +2,9 @@ package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +27,12 @@ import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.*
 
 @Composable internal fun DetailScreen(d: Due, back: () -> Unit, edit: () -> Unit, nudge: () -> Unit, toggle: () -> Unit, delete: () -> Unit, recordPayment: (BigDecimal) -> Unit, duplicate: () -> Unit, remindersEnabled: Boolean, snooze: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val total = d.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO
+    val paid = (d.paidAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).coerceAtLeast(BigDecimal.ZERO)
+    val progress = if (d.settled) 1f else if (total.signum() > 0) {
+        paid.divide(total, 4, java.math.RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
+    } else 0f
     var showCelebration by remember(d.id) { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showPayment by remember { mutableStateOf(false) }
@@ -34,27 +43,67 @@ import com.punith.awkwardfree.util.*
         BackHeader(if (d.settled) "Settled" else "Open tab", back)
         Text(d.name, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Text(d.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        Column(Modifier.fillMaxWidth().background(Deep, RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (d.settled) "Settled" else "Open tab", color = Color(0xFFE4DFFF), fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.Start))
-            Text(if (d.settled) "TOTAL TAB" else "REMAINING", color = Color(0xFFD2C9FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(money(if (d.settled) d.amount else d.remaining().toPlainString()), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp)
-            if (d.paidAmount.toBigDecimalOrNull() != null && d.paidAmount.toBigDecimal() > BigDecimal.ZERO) Text("Paid ${money(d.paidAmount)} of ${money(d.amount)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
-            Text("Due ${dateLabel(d.date)}", color = Color(0xFFDCD5FF), fontSize = 13.sp)
-            if (d.repeatMonthly) Text("Repeats monthly · edit this tab to stop", color = Color(0xFFDCD5FF), fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Deep, Color(0xFF4B3BB5))),
+                RoundedCornerShape(20.dp),
+            ).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(if (d.settled) "SETTLED TAB" else "REMAINING BALANCE", color = Color(0xFFE4DFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                money(if (d.settled) d.amount else d.remaining().toPlainString()),
+                color = Color.White,
+                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+            )
+            Text(if (d.owedByMe) "You owe" else "Owed to you", color = Color(0xFFE4DFFF), fontSize = 13.sp)
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                color = Lime,
+                trackColor = Color.White.copy(alpha = .16f),
+            )
+            Text(if (d.settled) "Marked settled" else "Paid ${money(paid.toPlainString())} of ${money(d.amount)}", color = Color(0xFFE4DFFF), fontSize = 12.sp)
+            Text("Due ${dateLabel(d.date)}", color = Color(0xFFE4DFFF), fontSize = 12.sp)
+            if (d.repeatMonthly) Text("Repeats monthly · edit this tab to stop", color = Color(0xFFE4DFFF), fontSize = 12.sp)
         }
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (d.owedByMe) "MONEY YOU OWE" else "TAB ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(44.dp).background(Lavender, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Schedule, null, tint = Violet) }; Spacer(Modifier.width(12.dp)); Column { Text(if (d.owedByMe) "You owe ${d.name}" else if (d.lastNudged == 0L) "No nudges yet" else nudgeLabel(d.lastNudged), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(if (d.owedByMe) "Track your repayments here." else if (d.lastNudged == 0L) "A friendly reminder is a good start." else "WhatsApp was opened with your message.", color = Muted, fontSize = 12.sp) } }
+        Column(
+            Modifier.fillMaxWidth().softCard(RoundedCornerShape(16.dp)).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Payment summary", color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            PaymentSummaryRow("Original amount", money(d.amount))
+            PaymentSummaryRow("Recorded payments", money(paid.toPlainString()))
+            HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
+            PaymentSummaryRow("Remaining", money(if (d.settled) "0" else d.remaining().toPlainString()), emphasized = true)
+            if (d.settled && paid < total) {
+                Text("Marked settled manually. No additional payment was recorded.", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+        }
+        if (!d.owedByMe && d.lastNudged == 0L) {
+            Row(
+                Modifier.fillMaxWidth().softCard(RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(Modifier.size(40.dp).background(scheme.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Schedule, null, tint = scheme.onPrimaryContainer)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("No nudges yet", color = scheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Reminders will appear here after opening WhatsApp.", color = scheme.onSurfaceVariant, fontSize = 12.sp)
+                }
+            }
         }
         if (!d.owedByMe && d.lastNudged > 0) {
             val history = if (d.nudgeHistory.isEmpty()) listOf(d.lastNudged) else d.nudgeHistory
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("REMINDER ACTIVITY", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("WhatsApp opened ${history.size} ${if (history.size == 1) "time" else "times"} (up to the last 100).", color = Ink, fontSize = 13.sp)
+                Text("REMINDER ACTIVITY", color = scheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("WhatsApp opened ${history.size} ${if (history.size == 1) "time" else "times"} (up to the last 100).", color = scheme.onSurface, fontSize = 13.sp)
                 history.asReversed().take(5).forEach { Text(nudgeLabel(it), color = Muted, fontSize = 12.sp) }
                 if (!d.settled) {
                     val followUp = java.time.Instant.ofEpochMilli(d.lastNudged).atZone(java.time.ZoneId.systemDefault()).toLocalDate().plusDays(3)
-                    Text(if (java.time.LocalDate.now().isBefore(followUp)) "Suggested follow-up: ${dateLabel(followUp.toString())}" else "You could follow up now.", color = Violet, fontSize = 12.sp)
+                    Text(if (java.time.LocalDate.now().isBefore(followUp)) "Suggested follow-up: ${dateLabel(followUp.toString())}" else "You could follow up now.", color = scheme.primary, fontSize = 12.sp)
                 }
                 Text("Opening WhatsApp does not confirm a message was sent.", color = Muted, fontSize = 12.sp)
             }
@@ -63,9 +112,9 @@ import com.punith.awkwardfree.util.*
         if (!d.settled && !d.owedByMe && d.lastNudged > 0 && remindersEnabled) {
             OutlinedButton(onClick = snooze, modifier = Modifier.fillMaxWidth()) { Text("Snooze follow-up for 3 days") }
         }
-        if (!d.settled) OutlinedButton(onClick = { showPayment = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)) { Text("Record a payment", fontWeight = FontWeight.Bold) }
-        OutlinedButton(onClick = { if (d.settled && d.remaining().signum() == 0) confirmReset = true else { val wasOpen = !d.settled; toggle(); if (wasOpen) showCelebration = true } }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = Ink), border = null) { Text(if (d.settled) "Reopen tab" else "✓   Mark as settled", fontWeight = FontWeight.Bold) }
-        OutlinedButton(onClick = duplicate, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(17.dp)) { Text("Duplicate this tab", fontWeight = FontWeight.Bold) }
+        if (!d.settled) OutlinedButton(onClick = { showPayment = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(17.dp)) { Text("Record a payment", fontWeight = FontWeight.Bold) }
+        OutlinedButton(onClick = { if (d.settled && d.remaining().signum() == 0) confirmReset = true else { val wasOpen = !d.settled; toggle(); if (wasOpen) showCelebration = true } }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(17.dp), colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = scheme.onSurface), border = null) { Text(if (d.settled) "Reopen tab" else "✓   Mark as settled", fontWeight = FontWeight.Bold) }
+        OutlinedButton(onClick = duplicate, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(17.dp)) { Text("Duplicate this tab", fontWeight = FontWeight.Bold) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TextButton(onClick = edit) { Text("Edit details") }; TextButton(onClick = { confirmDelete = true }) { Text("Delete tab", color = Muted) } }
         Text(if (d.owedByMe) "Record payments you have made and mark the tab settled when paid." else "Once you’ve confirmed the payment, mark this tab as settled.", color = Muted, fontSize = 12.sp)
     }
@@ -73,4 +122,17 @@ import com.punith.awkwardfree.util.*
     if (showPayment) AlertDialog(onDismissRequest = { showPayment = false }, title = { Text("Record a payment") }, text = { Column { Text("Remaining: ${money(d.remaining().toPlainString())}"); Spacer(Modifier.height(12.dp)); Input(payment, { payment = it; paymentError = "" }, if (d.owedByMe) "Amount paid (₹)" else "Amount received (₹)", "0", KeyboardType.Decimal); if (paymentError.isNotEmpty()) Text(paymentError, color = MaterialTheme.colorScheme.error) } }, confirmButton = { TextButton(onClick = { val value = payment.toBigDecimalOrNull(); if (value == null || value <= BigDecimal.ZERO || value.scale() > 2 || value > d.remaining()) paymentError = "Enter an amount up to the remaining balance, with at most 2 decimals." else { val settles = value.compareTo(d.remaining()) == 0; recordPayment(value); showPayment = false; payment = ""; if (settles) showCelebration = true } }) { Text("Record") } }, dismissButton = { TextButton(onClick = { showPayment = false }) { Text("Cancel") } })
     if (confirmReset) AlertDialog(onDismissRequest = { confirmReset = false }, title = { Text("Reopen this tab?") }, text = { Text("This resets the recorded payment total to zero so the full amount is owed again.") }, confirmButton = { TextButton(onClick = { confirmReset = false; toggle() }) { Text("Reopen and reset") } }, dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete this tab?") }, text = { Text("This removes ${d.name}'s ${money(d.amount)} entry from this device.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; delete() }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun PaymentSummaryRow(label: String, amount: String, emphasized: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), color = scheme.onSurfaceVariant, fontSize = 13.sp)
+        Text(
+            amount,
+            color = if (emphasized) scheme.primary else scheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum", fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium),
+        )
+    }
 }

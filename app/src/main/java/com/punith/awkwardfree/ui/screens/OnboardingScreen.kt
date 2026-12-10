@@ -43,7 +43,7 @@ private data class IntroPage(val eyebrow: String, val title: String, val descrip
         listOf(
             IntroPage("01 / YOUR BALANCE", "Money made\nsimple.", "Know what you owe and what you’re owed. Keep every shared expense in one clear place."),
             IntroPage("02 / SHARED EXPENSES", "Split without\nthe stress.", "Divide expenses, track individual shares and settle up at your own pace."),
-            IntroPage("03 / SMART REMINDERS", "Never miss\na payment.", "Get timely reminders for money to pay or collect. Send a friendly nudge whenever you need to.")
+            IntroPage("03 / SMART REMINDERS", "Stay on top of\nyour tabs.", "Set reminders for money to pay or collect. Send a friendly nudge whenever you need to.")
         )
     }
     val pager = rememberPagerState { pages.size }
@@ -150,7 +150,7 @@ private fun rupees(amount: Int): String = "₹" + NumberFormat.getIntegerInstanc
     }
     val progress = motion.value
     val value = detail.value
-    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF241D50), Color(0xFF403275)))), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(Color(0xFF241D50), Color(0xFF4B3BB5)))), contentAlignment = Alignment.Center) {
         Box(Modifier.align(Alignment.TopEnd).offset(x = 44.dp, y = (-46).dp).size(178.dp).border(1.dp, Color.White.copy(alpha = .12f), CircleShape))
         Box(Modifier.align(Alignment.BottomStart).offset(x = (-56).dp, y = 56.dp).size(180.dp).border(1.dp, Color.White.copy(alpha = .10f), CircleShape))
         val description = when(page) {
