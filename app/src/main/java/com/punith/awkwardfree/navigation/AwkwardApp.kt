@@ -161,8 +161,10 @@ import com.punith.awkwardfree.util.reportFailure
             }
         }
     }
-    fun navigate(target: AppRoute) { model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
+    fun navigate(target: AppRoute) { if (model.formBusy) return; model.clearFormFeedback(); model.splitGroupId = null; model.duplicateOf = null; model.editing = false; model.returnToNudge = false; model.screen = target }
     fun back() {
+        if (model.formBusy) return
+        model.clearFormFeedback()
         if (model.screen == AppRoute.SPLIT) {
             model.screen = AppRoute.ADD
             return
@@ -179,16 +181,17 @@ import com.punith.awkwardfree.util.reportFailure
         model.editing = false
         model.returnToNudge = false
     }
-    LaunchedEffect(quickAddPending) {
-        if (quickAddPending) {
+    val inForm = model.screen == AppRoute.ADD || model.screen == AppRoute.SPLIT
+    LaunchedEffect(quickAddPending, inForm, model.formBusy) {
+        if (quickAddPending && !inForm && !model.formBusy) {
             model.addOrigin = AppRoute.HOME
             navigate(AppRoute.ADD)
             onQuickAddHandled()
         }
     }
-    LaunchedEffect(notificationTarget) {
+    LaunchedEffect(notificationTarget, inForm, model.formBusy) {
         val target = notificationTarget
-        if (target != null) {
+        if (target != null && !inForm && !model.formBusy) {
             val resolved = resolveNotificationTarget(target, localOwner, dues)
             if (resolved != null) {
                 model.duplicateOf = null
@@ -205,6 +208,22 @@ import com.punith.awkwardfree.util.reportFailure
         storageError?.let {
             snackbarHost.currentSnackbarData?.dismiss()
             snackbarHost.showSnackbar(it, duration = SnackbarDuration.Long)
+        }
+    }
+    LaunchedEffect(model.formNotice) {
+        val notice = model.formNotice
+        val id = model.formNoticeId
+        if (notice != null) {
+            snackbarHost.currentSnackbarData?.dismiss()
+            val result = snackbarHost.showSnackbar(
+                notice, actionLabel = if (id == null) null else "Open tab", duration = SnackbarDuration.Short,
+            )
+            model.consumeFormNotice()
+            if (result == SnackbarResult.ActionPerformed && id != null && model.screen == AppRoute.HOME) {
+                model.selectedId = id
+                model.detailOrigin = AppRoute.HOME
+                model.screen = AppRoute.DETAILS
+            }
         }
     }
     BackHandler(enabled = model.screen != AppRoute.HOME) { back() }
@@ -266,53 +285,18 @@ import com.punith.awkwardfree.util.reportFailure
                     }
                     ListScreen("Friend’s tabs", "Open tabs for this friend.", friendDues, false, { model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.FRIEND_DETAILS; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { d -> updateWithUndo(offsetFriendTabs(d, dues), "Tabs offset") })
                 }
-                AppRoute.SPLIT -> SplitDueScreen(dues, { back() }) { entries ->
-                    if (model.update(entries + dues) {
-                        scope.launch { snackbarHost.showSnackbar("Split added", duration = SnackbarDuration.Short) }
-                    }) navigate(AppRoute.HOME)
-                }
+                AppRoute.SPLIT -> SplitDueScreen(
+                    dues, { back() }, saving = model.formBusy, saveError = model.formError,
+                ) { entries -> model.submitForm(entries) }
                 AppRoute.SPLIT_GROUP -> SplitGroupScreen(dues.filter { it.splitGroupId == model.splitGroupId }, { model.splitGroupId = null; model.screen = AppRoute.FRIENDS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.SPLIT_GROUP; model.selectedId = d.id; model.screen = AppRoute.NUDGE })
                 AppRoute.DUES -> DuesScreen(dues.filterNot { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.DETAILS }, { d -> model.detailOrigin = AppRoute.DUES; model.selectedId = d.id; model.screen = AppRoute.NUDGE }, upi, { ids -> val opened = System.currentTimeMillis(); update(dues.map { if (it.id in ids && !it.settled && !it.owedByMe) it.recordNudgeOpened(opened) else it }) }, { reference -> updateWithUndo(offsetFriendTabs(reference, dues), "Tabs offset") })
                 AppRoute.SETTLED -> SettledScreen(dues.filter { it.settled }, { back() }, { d -> model.detailOrigin = AppRoute.SETTLED; model.selectedId = d.id; model.screen = AppRoute.DETAILS })
                 AppRoute.ADD -> AddScreen(
                     if (model.editing) selected else model.duplicateOf,
-                    { back() }, model.duplicateOf != null, { model.screen = AppRoute.SPLIT }
-                ) { due ->
-                    val updated = if (model.editing) {
-                        dues.map { if (it.id == due.id) due else it }
-                    } else {
-                        listOf(due) + dues
-                    }
-                    val wasEditing = model.editing
-                    val accepted = model.update(updated) {
-                        if (!wasEditing && model.screen == AppRoute.HOME) {
-                            snackbarHost.currentSnackbarData?.dismiss()
-                            scope.launch {
-                                val result = snackbarHost.showSnackbar(
-                                    "Tab added",
-                                    actionLabel = "Open tab",
-                                    duration = SnackbarDuration.Short,
-                                )
-                                if (result == SnackbarResult.ActionPerformed && model.screen == AppRoute.HOME) {
-                                    model.selectedId = due.id
-                                    model.detailOrigin = AppRoute.HOME
-                                    model.screen = AppRoute.DETAILS
-                                }
-                            }
-                        }
-                    }
-                    if (accepted) {
-                        model.selectedId = due.id
-                        model.editing = false
-                        model.duplicateOf = null
-                        if (wasEditing) {
-                            model.screen = AppRoute.DETAILS
-                        } else {
-                            model.detailOrigin = AppRoute.HOME
-                            model.screen = AppRoute.HOME
-                        }
-                    }
-                }
+                    { back() }, model.duplicateOf != null,
+                    { model.clearFormFeedback(); model.screen = AppRoute.SPLIT },
+                    saving = model.formBusy, saveError = model.formError,
+                ) { due -> model.submitForm(listOf(due), model.editing) }
                 AppRoute.SETTINGS -> SettingsScreen(upi, name, reminderEnabled, model.backupStatus, { back() }, { enabled ->
                     if (enabled && Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else { reminderEnabled = enabled; model.enqueueIO { withContext(Dispatchers.IO) { store.remindersEnabled = enabled; scheduleReminders(appContext, enabled) } }; model.backupStatus = if (enabled) "Daily reminders enabled." else "Reminders turned off." }
@@ -355,6 +339,12 @@ import com.punith.awkwardfree.util.reportFailure
             }
         }
     }
+    FormPersistenceDialog(
+        saving = model.formSaving,
+        needsVerification = model.formNeedsVerification,
+        onVerify = model::retryFormVerification,
+        onLeave = model::leaveUnverifiedForm,
+    )
     model.pendingBackup?.let { backup -> AlertDialog(onDismissRequest = { model.pendingBackup = null }, title = { Text("Restore backup?") }, text = { Text("This replaces your current dues, name and UPI ID with ${backup.dues.size} records from the backup. This cannot be undone unless you save a backup first.") }, confirmButton = { TextButton(onClick = { model.restore(backup) { success -> if (success) { upi = backup.upi; name = backup.displayName; model.selectedId = null; model.backupStatus = "Backup restored."; model.screen = AppRoute.HOME } else model.backupStatus = "Restore failed. Please try again." }; model.pendingBackup = null }) { Text("Replace and restore") } }, dismissButton = { TextButton(onClick = { model.pendingBackup = null }) { Text("Cancel") } }) }
 }
 @Composable
