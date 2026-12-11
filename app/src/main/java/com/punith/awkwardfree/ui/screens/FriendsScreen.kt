@@ -59,11 +59,25 @@ import java.util.Locale
     var message by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var pendingOffset by remember { mutableStateOf<Due?>(null) }
-    val groups = dues.filterNot { it.settled }.groupBy { due ->
-        normalizePhone(due.phone)?.let { "${due.name.trim().lowercase(Locale.ROOT)}:$it" } ?: "entry:${due.id}"
-    }.values.sortedBy { it.first().name.lowercase(Locale.ROOT) }
-    val visibleGroups = groups.filter { group -> query.isBlank() || group.first().name.contains(query.trim(), ignoreCase = true) }
-    val splits = dues.filter { it.splitGroupId.isNotBlank() }.groupBy { it.splitGroupId }.values.filter { group -> group.any { !it.settled } }
+    val groups = remember(dues) {
+        dues
+            .filterNot { it.settled }
+            .groupBy { due ->
+                normalizePhone(due.phone)?.let { "${due.name.trim().lowercase(Locale.ROOT)}:$it" } ?: "entry:${due.id}"
+            }.values
+            .sortedBy { it.first().name.lowercase(Locale.ROOT) }
+    }
+    val visibleGroups = remember(groups, query) {
+        val search = query.trim()
+        groups.filter { group -> search.isBlank() || group.first().name.contains(search, ignoreCase = true) }
+    }
+    val splits = remember(dues) {
+        dues
+            .filter { it.splitGroupId.isNotBlank() }
+            .groupBy { it.splitGroupId }
+            .values
+            .filter { group -> group.any { !it.settled } }
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -94,9 +108,11 @@ import java.util.Locale
         else if (visibleGroups.isEmpty()) item { EmptyCard("No matching friends", "Try another name.") }
         items(visibleGroups, key = { it.first().id }) { group ->
             val first = group.first()
-            val incoming = group.filterNot { it.owedByMe }
-            val receivable = incoming.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
-            val payable = group.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
+            val incoming = remember(group) { group.filterNot { it.owedByMe } }
+            val receivable = remember(incoming) { incoming.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() } }
+            val payable = remember(group) {
+                group.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
+            }
             val net = receivable - payable
             val canOffset = receivable.signum() > 0 && payable.signum() > 0 && normalizePhone(first.phone) != null
             var menuOpen by remember { mutableStateOf(false) }
