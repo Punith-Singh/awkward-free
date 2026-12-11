@@ -48,6 +48,7 @@ import com.punith.awkwardfree.model.normalizePhone
 import com.punith.awkwardfree.ui.components.*
 import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.money
+import com.punith.awkwardfree.util.parseDueDateOrNull
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.math.MathContext
@@ -65,19 +66,21 @@ import java.time.LocalDate
     var filter by rememberSaveable { mutableStateOf("Open") }
     var query by rememberSaveable { mutableStateOf("") }
     val today = LocalDate.now()
-    val open = dues.filterNot { it.settled }
-    val late = open.filter { runCatching { LocalDate.parse(it.date).isBefore(today) }.getOrDefault(false) }
-    val overdue = late.size
-    val overdueTotal = late.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
-    val receivable = open.filterNot { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
-    val payable = open.filter { it.owedByMe }.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() }
-    val target = DashboardBalances(receivable, payable)
-    val summary = balanceSummary(open, target, today)
+    val projection = remember(dues, today) { projectDashboard(dues, today) }
+    val open = projection.open
+    val overdue = projection.overdue.size
+    val overdueTotal = projection.overdueTotal
+    val target = projection.balances
+    val summary = projection.summary
     val displayed = remember { mutableStateOf(DashboardBalances.Zero) }
     val barFill = remember { mutableFloatStateOf(0f) }
     // Keep animation state outside the lazy item so scrolling cannot restart it.
     LaunchedEffect(target, animateBalances) {
-        if (!animateBalances) return@LaunchedEffect
+        if (!animateBalances) {
+            displayed.value = target
+            barFill.floatValue = if ((target.receivable + target.payable).signum() > 0) 1f else 0f
+            return@LaunchedEffect
+        }
         val start = displayed.value
         val startFill = barFill.floatValue
         val targetFill = if ((target.receivable + target.payable).signum() > 0) 1f else 0f
@@ -97,14 +100,7 @@ import java.time.LocalDate
         displayed.value = target
         barFill.floatValue = targetFill
     }
-    val visible = dues.filter { due ->
-        val matches = query.isBlank() || due.name.contains(query.trim(), true) || due.reason.contains(query.trim(), true)
-        matches && when (filter) {
-            "Settled" -> due.settled
-            "Overdue" -> !due.settled && runCatching { LocalDate.parse(due.date).isBefore(today) }.getOrDefault(false)
-            else -> !due.settled
-        }
-    }.sortedWith(compareBy<Due> { runCatching { LocalDate.parse(it.date) }.getOrDefault(LocalDate.MAX) }.thenBy { it.id })
+    val visible = remember(projection, query, filter) { projection.visible(query, filter) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
@@ -143,7 +139,7 @@ import java.time.LocalDate
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf("Open" to open.size, "Overdue" to overdue, "Settled" to dues.count { it.settled }).forEach { (option, count) ->
+                listOf("Open" to open.size, "Overdue" to overdue, "Settled" to projection.settled.size).forEach { (option, count) ->
                     val active = filter == option
                     val localizedOption = stringResource(when (option) {
                         "Overdue" -> R.string.common_overdue
@@ -234,6 +230,62 @@ import java.time.LocalDate
 }
 
 /** Presentation-only animation: financial totals remain exact BigDecimal values. */
+internal data class DashboardProjection(
+    val open: List<Due>,
+    val overdue: List<Due>,
+    val settled: List<Due>,
+    val overdueTotal: BigDecimal,
+    val balances: DashboardBalances,
+    val summary: String,
+) {
+    fun visible(
+        query: String,
+        filter: String,
+    ): List<Due> {
+        val candidates =
+            when (filter) {
+                "Overdue" -> overdue
+                "Settled" -> settled
+                else -> open
+            }
+        val search = query.trim()
+        if (search.isEmpty()) return candidates
+        return candidates.filter { due ->
+            due.name.contains(search, ignoreCase = true) || due.reason.contains(search, ignoreCase = true)
+        }
+    }
+}
+
+internal fun projectDashboard(
+    dues: List<Due>,
+    today: LocalDate,
+): DashboardProjection {
+    // Parse once per record, not inside the sort comparator or on each query change.
+    val dates = dues.associate { it.id to parseDueDateOrNull(it.date) }
+    val sorted = dues.sortedWith(compareBy<Due> { dates[it.id] ?: LocalDate.MAX }.thenBy { it.id })
+    val open = sorted.filterNot { it.settled }
+    val overdue = open.filter { dates[it.id]?.isBefore(today) == true }
+    val settled = sorted.filter { it.settled }
+    var receivable = BigDecimal.ZERO
+    var payable = BigDecimal.ZERO
+    for (due in open) {
+        if (due.owedByMe) {
+            payable += due.remaining()
+        } else {
+            receivable += due.remaining()
+        }
+    }
+    val balances = DashboardBalances(receivable, payable)
+    return DashboardProjection(
+        open = open,
+        overdue = overdue,
+        settled = settled,
+        overdueTotal = overdue.fold(BigDecimal.ZERO) { sum, due -> sum + due.remaining() },
+        balances = balances,
+        summary = balanceSummary(open, balances, today),
+    )
+}
+
 internal data class DashboardBalances(
     val receivable: BigDecimal,
     val payable: BigDecimal,
@@ -283,7 +335,7 @@ internal fun balanceSummary(open: List<Due>, balances: DashboardBalances, today:
         it.name.trim().lowercase(Locale.ROOT) to normalizePhone(it.phone).orEmpty()
     }.distinct().size
     fun dates(entries: List<Due>): List<LocalDate> = entries.mapNotNull {
-        runCatching { LocalDate.parse(it.date) }.getOrNull()
+        parseDueDateOrNull(it.date)
     }
     val incoming = active.filterNot { it.owedByMe }
     val outgoing = active.filter { it.owedByMe }
