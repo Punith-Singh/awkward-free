@@ -1,15 +1,17 @@
 package com.punith.awkwardfree.ui.screens
 
-import java.math.BigDecimal
-import java.time.LocalDate
 import com.punith.awkwardfree.model.Due
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
+import java.time.LocalDate
 
 class DashboardBalancesTest {
-    private fun balances(receivable: String, payable: String) =
-        DashboardBalances(BigDecimal(receivable), BigDecimal(payable))
+    private fun balances(
+        receivable: String,
+        payable: String,
+    ) = DashboardBalances(BigDecimal(receivable), BigDecimal(payable))
 
     @Test
     fun firstDisplayCountsUpFromZeroToExactTarget() {
@@ -52,6 +54,7 @@ class DashboardBalancesTest {
         assertEquals(target, interpolateBalances(DashboardBalances.Zero, target, 1f))
         assertEquals(BigDecimal("49999999999.98"), target.net)
     }
+
     @Test
     fun proportionMatchesIncomingAndOutgoingAmounts() {
         assertEquals(0f, receivableFraction(DashboardBalances.Zero), .0001f)
@@ -78,11 +81,65 @@ class DashboardBalancesTest {
         val alice = Due(name = "Alice", amount = "500.00", reason = "Lunch", date = "2026-12-08")
         val another = alice.copy(id = "another", date = "2026-12-30")
         val bob = Due(name = "Bob", amount = "200.00", reason = "Travel", date = "2026-12-30")
-        val payable = Due(name = "Carol", amount = "1450.00", reason = "Dinner", date = "2026-12-10", owedByMe = true)
+        val payable = Due(
+            name = "Carol",
+            amount = "1450.00",
+            reason = "Dinner",
+            date = "2026-12-10",
+            owedByMe = true,
+        )
         assertEquals("2 people owe you · 1 overdue", balanceSummary(listOf(alice, another, bob), balances("1200", "0"), today))
         assertEquals("You owe 1 person · 1 due this week", balanceSummary(listOf(alice, payable), balances("500", "1450"), today))
         assertEquals("1 to receive · 1 to pay", balanceSummary(listOf(alice, payable), balances("500", "500"), today))
         assertEquals("No active payments", balanceSummary(emptyList(), DashboardBalances.Zero, today))
         assertEquals("No active payments", balanceSummary(listOf(alice.copy(settled = true)), DashboardBalances.Zero, today))
+    }
+
+    @Test
+    fun projectionKeepsAccountingAndFiltersConsistent() {
+        val today = LocalDate.of(2026, 12, 9)
+        val incoming = Due(
+            id = "incoming",
+            name = "Alice",
+            amount = "500.00",
+            reason = "Lunch",
+            date = "2026-12-08",
+            paidAmount = "100.00",
+        )
+        val outgoing = incoming.copy(
+            id = "outgoing",
+            name = "Bob",
+            amount = "300.00",
+            reason = "Travel",
+            date = "2026-12-10",
+            paidAmount = "0.00",
+            owedByMe = true,
+        )
+        val settled = incoming.copy(id = "settled", settled = true)
+        val projection = projectDashboard(listOf(outgoing, settled, incoming), today)
+        assertEquals(balances("400.00", "300.00"), projection.balances)
+        assertEquals(BigDecimal("400.00"), projection.overdueTotal)
+        assertEquals(listOf(incoming, outgoing), projection.visible("", "Open"))
+        assertEquals(listOf(incoming), projection.visible(" lunch ", "Overdue"))
+        assertEquals(listOf(outgoing), projection.visible("BOB", "Open"))
+        assertEquals(listOf(settled), projection.visible("", "Settled"))
+    }
+
+    @Test
+    fun malformedDatesSortLastAndDoNotCountAsOverdue() {
+        val today = LocalDate.of(2026, 12, 9)
+        val first = Due(
+            id = "a",
+            name = "Alice",
+            amount = "100.00",
+            reason = "Lunch",
+            date = "2026-12-08",
+        )
+        val sameDate = first.copy(id = "b")
+        val invalid = first.copy(id = "c", date = "not a date")
+        val projection = projectDashboard(listOf(invalid, sameDate, first), today)
+        assertEquals(listOf(first, sameDate, invalid), projection.visible("", "Open"))
+        assertEquals(listOf(first, sameDate), projection.visible("", "Overdue"))
+        assertEquals(balances("300.00", "0"), projection.balances)
     }
 }
