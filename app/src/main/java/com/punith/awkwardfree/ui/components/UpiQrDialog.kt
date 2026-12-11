@@ -13,9 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,12 +40,12 @@ internal fun UpiQrDialog(
     name: String,
     onDismiss: () -> Unit,
 ) {
-    val preview by key(upi, name) {
-        produceState(QrPreview(loading = true), upi, name) {
-            val image = withContext(Dispatchers.Default) { renderQr(upi, name) }
-            value = QrPreview(loading = false, image = image)
-        }
+    val previewState = remember(upi, name) { mutableStateOf(QrPreview(loading = true)) }
+    LaunchedEffect(upi, name) {
+        val image = withContext(Dispatchers.Default) { renderQr(upi, name) }
+        previewState.value = QrPreview(loading = false, image = image)
     }
+    val preview = previewState.value
     val image = preview.image
     AlertDialog(
         onDismissRequest = onDismiss,
