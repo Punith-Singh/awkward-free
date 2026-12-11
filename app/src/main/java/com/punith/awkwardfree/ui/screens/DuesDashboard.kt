@@ -1,11 +1,5 @@
 package com.punith.awkwardfree.ui.screens
 
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import com.punith.awkwardfree.R
-
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -23,26 +17,29 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
-import java.util.Locale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.punith.awkwardfree.R
 import com.punith.awkwardfree.model.Due
 import com.punith.awkwardfree.model.normalizePhone
 import com.punith.awkwardfree.ui.components.*
@@ -50,11 +47,14 @@ import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.money
 import com.punith.awkwardfree.util.parseDueDateOrNull
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.math.MathContext
+import java.math.RoundingMode
+import java.text.NumberFormat
 import java.time.LocalDate
+import java.util.Locale
 
-@Composable internal fun DuesDashboard(
+@Composable
+internal fun DuesDashboard(
     dues: List<Due>,
     friends: () -> Unit,
     add: () -> Unit,
@@ -229,7 +229,7 @@ import java.time.LocalDate
     }
 }
 
-/** Presentation-only animation: financial totals remain exact BigDecimal values. */
+/** Cached presentation data, independent of animation and search input. */
 internal data class DashboardProjection(
     val open: List<Due>,
     val overdue: List<Due>,
@@ -286,6 +286,7 @@ internal fun projectDashboard(
     )
 }
 
+/** Presentation-only animation: financial totals remain exact BigDecimal values. */
 internal data class DashboardBalances(
     val receivable: BigDecimal,
     val payable: BigDecimal,
