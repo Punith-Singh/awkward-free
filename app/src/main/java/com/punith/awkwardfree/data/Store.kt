@@ -32,7 +32,13 @@ internal class Store(context: Context, userId: String? = null) {
                 // Never publish an older compatibility mirror after a crash between
                 // the Room transaction and preference write.
                 val raw = prefs.getString("dues", "[]") ?: "[]"
-                val valid = runCatching { parseDues(JSONArray(raw)) }.isSuccess
+                val valid = try {
+                    parseDues(JSONArray(raw))
+                    true
+                } catch (failure: Exception) {
+                    reportFailure("Validate legacy records", failure)
+                    false
+                }
                 if (!valid) keepUnreadable(raw)
                 snapshotForBackup()
             } else if (prefs.all.isNotEmpty()) {
@@ -40,7 +46,11 @@ internal class Store(context: Context, userId: String? = null) {
             }
             val migrated = java.io.File(appContext.noBackupFilesDir, "app_backup_migrated")
             if (!migrated.exists() && mirror.snapshotExistingAccounts(::parseBackup)) {
-                runCatching { migrated.writeText("1") }
+                try {
+                    migrated.writeText("1")
+                } catch (failure: java.io.IOException) {
+                    reportFailure("Write backup migration marker", failure)
+                }
             }
         }
     }
