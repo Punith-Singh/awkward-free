@@ -143,4 +143,59 @@ try:
     select("Dues")
 finally:
     run("adb", "shell", "settings", "put", "system", "font_scale", "1.0")
+
+# Kill only the background process, not the task: force-stop would invalidate saved state.
+time.sleep(4)
+select("Dues")
+select("Add a due")
+enter_field(0, "321")
+enter_field(1, "RecoveryDraft")
+enter_field(2, "ProcessDeathTest")
+package = "com.punith.awkwardfree"
+
+def process_id():
+    return subprocess.run(
+        ["adb", "shell", "pidof", package],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    ).stdout.decode().strip()
+
+old_pid = process_id()
+assert old_pid, "Expected a running app before process death"
+run("adb", "shell", "input", "keyevent", "3")
+time.sleep(3)
+run("adb", "shell", "am", "kill", package)
+for _ in range(20):
+    if not process_id():
+        break
+    time.sleep(.5)
+assert not process_id(), "am kill did not terminate the background process"
+run("adb", "shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
+    "-c", "android.intent.category.LAUNCHER", "-n", package + "/.MainActivity")
+time.sleep(6)
+new_pid = process_id()
+assert new_pid and new_pid != old_pid, "Expected a newly created app process"
+run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
+root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
+values = [node.attrib.get("text", "") for node in root.iter("node")]
+assert all(any(expected in value for value in values) for expected in ("321", "RecoveryDraft", "ProcessDeathTest")), "Draft inputs not restored after process death"
+with open("visual-preview/process-death-draft-restored.png", "wb") as file:
+    file.write(run("adb", "exec-out", "screencap", "-p"))
+select("Go back")
+select("Discard")
+verify_balance("Net balance ₹0.", "visual-preview/process-death-balance.png")
+
+# Report a reproducible emulator smoke measurement, not a device performance budget.
+run("adb", "shell", "am", "force-stop", package)
+with open("visual-preview/cold-start.txt", "wb") as file:
+    file.write(run("adb", "shell", "am", "start", "-W", "-n", package + "/.MainActivity"))
+time.sleep(5)
+run("adb", "shell", "dumpsys", "gfxinfo", package, "reset")
+select("Friends")
+select("Dues")
+run("adb", "shell", "input", "swipe", "200", "600", "200", "250", "400")
+time.sleep(1)
+run("adb", "shell", "input", "swipe", "200", "250", "200", "600", "400")
+time.sleep(1)
+with open("visual-preview/frame-timing.txt", "wb") as file:
+    file.write(run("adb", "shell", "dumpsys", "gfxinfo", package))
 PY

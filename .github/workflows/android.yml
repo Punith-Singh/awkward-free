@@ -21,6 +21,8 @@ jobs:
       - run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Kotlin correctness and formatting reports
         run: bash ./gradlew :app:detekt :app:ktlintCheck --continue
+      - name: Reject new Kotlin formatting debt
+        run: python3 scripts/check-ktlint-debt.py
       - name: Domain coverage
         if: ${{ !cancelled() }}
         run: bash ./gradlew :app:debugCoverage :app:verifyDomainCoverage

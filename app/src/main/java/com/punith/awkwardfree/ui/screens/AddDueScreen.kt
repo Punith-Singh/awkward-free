@@ -152,7 +152,7 @@ internal fun AddScreen(
     } else {
         null
     }
-    val selectedDate = runCatching { LocalDate.parse(date) }.getOrNull()
+    val selectedDate = remember(date) { parseDueDateOrNull(date) }
     val dateProblem = if (selectedDate == null) stringResource(R.string.add_date_invalid) else null
     val valid = listOf(amountProblem, nameProblem, reasonProblem, phoneProblem, dateProblem).all { it == null }
     val isNew = existing == null && !duplicating

@@ -1,16 +1,46 @@
 package com.punith.awkwardfree.util
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
 import java.math.BigDecimal
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Date
 import java.util.Locale
 
-internal fun money(amount: String): String = "₹" + try {
-    java.text.NumberFormat.getNumberInstance(Locale("en", "IN")).apply { maximumFractionDigits = 2; minimumFractionDigits = 0 }.format(BigDecimal(amount))
-} catch (failure: NumberFormatException) { reportFailure("Format amount", failure); amount }
-internal fun dateLabel(date: String): String = try { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)) } catch (failure: java.time.format.DateTimeParseException) { reportFailure("Format due date", failure); date }
-internal fun nudgeLabel(time: Long): String = if (time == 0L) "Not nudged yet" else "Opened " + java.text.SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(java.util.Date(time))
+private val dueDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+internal fun parseDueDateOrNull(date: String): LocalDate? =
+    try {
+        LocalDate.parse(date)
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
+internal fun money(amount: String): String =
+    "₹" + try {
+        NumberFormat.getNumberInstance(Locale("en", "IN"))
+            .apply {
+                maximumFractionDigits = 2
+                minimumFractionDigits = 0
+            }.format(BigDecimal(amount))
+    } catch (failure: NumberFormatException) {
+        reportFailure("Format amount", failure)
+        amount
+    }
+
+internal fun dateLabel(date: String): String =
+    try {
+        LocalDate.parse(date).format(dueDateFormatter)
+    } catch (failure: DateTimeParseException) {
+        reportFailure("Format due date", failure)
+        date
+    }
+
+internal fun nudgeLabel(time: Long): String =
+    if (time == 0L) {
+        "Not nudged yet"
+    } else {
+        "Opened " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(time))
+    }

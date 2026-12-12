@@ -1,18 +1,24 @@
 package com.punith.awkwardfree.data
 
-import com.punith.awkwardfree.util.reportFailure
-
 import android.content.Context
 import com.punith.awkwardfree.model.Due
+import com.punith.awkwardfree.util.reportFailure
 import com.punith.awkwardfree.widget.updateBalanceWidgets
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.time.LocalDate
 
-internal data class Backup(val dues: List<Due>, val upi: String, val displayName: String)
+internal data class Backup(
+    val dues: List<Due>,
+    val upi: String,
+    val displayName: String,
+)
 
-internal class Store(context: Context, userId: String? = null) {
+internal class Store(
+    context: Context,
+    userId: String? = null,
+) {
     private val appContext = context.applicationContext
     private val prefsName = if (userId == null) "awkward_free" else "awkward_free_user_$userId"
     private val prefs = context.getSharedPreferences(prefsName, 0)
@@ -20,7 +26,11 @@ internal class Store(context: Context, userId: String? = null) {
     private val dao by lazy { DueDatabase.get(appContext).dues() }
     private val ownerKey = userId.orEmpty()
     private val storageLock = storageLocks.computeIfAbsent(ownerKey) { Any() }
-    private companion object { val storageLocks = java.util.concurrent.ConcurrentHashMap<String, Any>() }
+
+    private companion object {
+        val storageLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    }
+
     @Volatile
     var automaticSnapshotHealthy: Boolean = true
         private set
@@ -32,7 +42,14 @@ internal class Store(context: Context, userId: String? = null) {
                 // Never publish an older compatibility mirror after a crash between
                 // the Room transaction and preference write.
                 val raw = prefs.getString("dues", "[]") ?: "[]"
-                val valid = runCatching { parseDues(JSONArray(raw)) }.isSuccess
+                val valid =
+                    try {
+                        parseDues(JSONArray(raw))
+                        true
+                    } catch (failure: Exception) {
+                        reportFailure("Validate legacy records", failure)
+                        false
+                    }
                 if (!valid) keepUnreadable(raw)
                 snapshotForBackup()
             } else if (prefs.all.isNotEmpty()) {
@@ -40,10 +57,15 @@ internal class Store(context: Context, userId: String? = null) {
             }
             val migrated = java.io.File(appContext.noBackupFilesDir, "app_backup_migrated")
             if (!migrated.exists() && mirror.snapshotExistingAccounts(::parseBackup)) {
-                runCatching { migrated.writeText("1") }
+                try {
+                    migrated.writeText("1")
+                } catch (failure: java.io.IOException) {
+                    reportFailure("Write backup migration marker", failure)
+                }
             }
         }
     }
+
     private fun snapshotForBackup() = synchronized(storageLock) {
         // Room is authoritative. Rebuild the compatibility copy before each snapshot
         // so a previous failed preference write cannot publish stale payment data.
@@ -57,12 +79,14 @@ internal class Store(context: Context, userId: String? = null) {
         }
         automaticSnapshotHealthy = mirror.snapshot(prefsName, prefs, ::parseBackup)
     }
+
     private fun saveMirroredSetting(edit: android.content.SharedPreferences.Editor.() -> Unit) {
         synchronized(storageLock) {
             val saved = prefs.edit().apply(edit).commit()
             if (saved) snapshotForBackup() else automaticSnapshotHealthy = false
         }
     }
+
     var upi: String
         get() = prefs.getString("upi", "") ?: ""
         set(value) { saveMirroredSetting { putString("upi", value) } }

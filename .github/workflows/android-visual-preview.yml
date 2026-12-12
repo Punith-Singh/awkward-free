@@ -37,6 +37,9 @@ jobs:
         if: always()
         with:
           name: android-visual-preview
-          path: visual-preview/*.png
+          path: |
+            visual-preview/*.png
+            visual-preview/cold-start.txt
+            visual-preview/frame-timing.txt
           if-no-files-found: warn
           retention-days: 7
