@@ -1,5 +1,8 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import com.punith.awkwardfree.ui.components.revealOnChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -143,10 +146,15 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(stringResource(R.string.split_expense_step), stringResource(R.string.split_people_step)).forEachIndexed { index, label ->
+                val track by animateColorAsState(
+                    if (index <= step) scheme.primary else scheme.surfaceVariant,
+                    tween(200),
+                    label = "Step progress",
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(
                         Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp))
-                            .background(if (index <= step) scheme.primary else scheme.surfaceVariant),
+                            .background(track),
                     )
                     Text(
                         "${index + 1}. $label",
@@ -158,7 +166,11 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .revealOnChange(step)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -240,7 +252,10 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
                 Text(stringResource(R.string.split_friends_count, people.size), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 people.forEachIndexed { index, person ->
                     key(index) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            modifier = Modifier.revealOnChange(index, 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OutlinedTextField(
                                     value = person.name, onValueChange = { people[index] = person.copy(name = it); error = "" },
@@ -430,7 +445,11 @@ private data class SplitPerson(val name: String = "", val phone: String = "", va
 }
 
 @Composable
-private fun SplitChoice(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun SplitChoice(
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant.copy(alpha = .6f))
@@ -439,9 +458,14 @@ private fun SplitChoice(options: List<String>, selected: String, onSelect: (Stri
     ) {
         options.forEach { option ->
             val active = option == selected
+            val fill by animateColorAsState(
+                if (active) scheme.surface else scheme.surfaceVariant.copy(alpha = 0f),
+                tween(160),
+                label = "Split choice",
+            )
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (active) scheme.surface else scheme.surfaceVariant.copy(alpha = 0f))
+                    .background(fill)
                     .selectable(selected = active, role = Role.RadioButton) { onSelect(option) }
                     .padding(horizontal = 4.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
