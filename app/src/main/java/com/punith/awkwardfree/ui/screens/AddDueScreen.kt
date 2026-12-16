@@ -58,6 +58,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AddScreen(
@@ -88,6 +89,7 @@ internal fun AddScreen(
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
 
+    var contactMessage by rememberSaveable { mutableStateOf("") }
     fun changePerson(value: String) {
         if (name.trim() != value.trim() && contactMessage.isNotBlank()) {
             phone = ""
@@ -103,7 +105,6 @@ internal fun AddScreen(
         details.reason?.let { reason = it }
         voiceMessage = "Heard: $transcript\nReview all fields and choose a due date before saving."
     }
-    var contactMessage by rememberSaveable { mutableStateOf("") }
     val contactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -146,7 +147,9 @@ internal fun AddScreen(
         }
     }
 
-    val amountValue = amount.toBigDecimalOrNull()
+    val amountValue = amount.trim().takeIf { raw ->
+        raw.length <= 32 && raw.none { it == 'e' || it == 'E' }
+    }?.toBigDecimalOrNull()
     val amountProblem = validateTabAmount(amountValue, existing)
     val nameProblem = when {
         name.isBlank() -> stringResource(R.string.add_name_required)
@@ -216,6 +219,7 @@ internal fun AddScreen(
         val today = LocalDate.now()
         val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
         val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -477,7 +481,7 @@ internal fun AddScreen(
         ) {
             if (valid && amountValue != null) {
                 val person = name.trim().replace('\n', ' ')
-                val total = money(amountValue.toPlainString())
+                val total = money(amountValue.setScale(2).toPlainString())
                 Text(
                     if (owedByMe) "You owe $person $total" else "$person owes you $total",
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -494,7 +498,14 @@ internal fun AddScreen(
                 onClick = {
                     if (saving) return@Button
                     submitted = true
-                    if (phoneProblem != null) showMore = true
+                    if (!valid) {
+                        focusManager.clearFocus()
+                        if (phoneProblem != null) showMore = true
+                        scope.launch {
+                            withFrameNanos { }
+                            scroll.animateScrollTo(if (amountProblem != null || nameProblem != null) 0 else scroll.maxValue)
+                        }
+                    }
                     if (valid && amountValue != null && selectedDate != null) {
                         focusManager.clearFocus()
                         val source = existing ?: Due(id = draftId, name = "", amount = "", reason = "", date = date)
