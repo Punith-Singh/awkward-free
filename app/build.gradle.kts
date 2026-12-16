@@ -65,19 +65,41 @@ val verifyDomainCoverage by tasks.registering(JacocoCoverageVerification::class)
     violationRules { rule { limit { minimum = "0.70".toBigDecimal() } } }
 }
 
+// Supply the Play upload key only on the release machine. CI archives an unsigned bundle.
+val uploadStore = providers.environmentVariable("AF_UPLOAD_STORE").orNull
+val uploadPassword = providers.environmentVariable("AF_UPLOAD_PASSWORD").orNull
+val uploadAlias = providers.environmentVariable("AF_UPLOAD_ALIAS").orElse("upload").get()
+require(uploadStore.isNullOrBlank() == uploadPassword.isNullOrBlank()) {
+    "Set both AF_UPLOAD_STORE and AF_UPLOAD_PASSWORD or leave both unset."
+}
+
 android {
     namespace = "com.punith.awkwardfree"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.punith.awkwardfree"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    if (!uploadStore.isNullOrBlank()) {
+        signingConfigs.create("upload") {
+            storeFile = rootProject.file(uploadStore)
+            storePassword = uploadPassword
+            keyAlias = uploadAlias
+            keyPassword = providers.environmentVariable("AF_KEY_PASSWORD").orNull ?: uploadPassword
+        }
+    }
     buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+        }
         getByName("debug") {
             enableUnitTestCoverage = true
         }

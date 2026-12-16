@@ -372,10 +372,15 @@ internal fun SettingsScreen(
             text = {
                 Text(
                     stringResource(R.string.loc_settings_dues_are_stored_on_this_device_no_account_is_required_a),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
-            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(stringResource(R.string.loc_settings_done)) } },
+            confirmButton = {
+                TextButton(onClick = { showPrivacy = false }) {
+                    Text(stringResource(R.string.loc_settings_done))
+                }
+            },
         )
     }
     if (showQr) UpiQrDialog(currentUpi.trim(), currentName.trim()) { showQr = false }
