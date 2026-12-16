@@ -1,5 +1,15 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.punith.awkwardfree.ui.components.pressFeedback
+import com.punith.awkwardfree.ui.components.revealOnChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -274,7 +284,7 @@ internal fun AddScreen(
                         errorIndicatorColor = Color.Transparent,
                     ),
                     trailingIcon = {
-                        if (amountProblem == null) {
+                        AnimatedVisibility(visible = amountProblem == null) {
                             Icon(
                                 Icons.Outlined.CheckCircle,
                                 stringResource(R.string.loc_add_valid_amount),
@@ -450,60 +460,69 @@ internal fun AddScreen(
                         color = scheme.onSurfaceVariant,
                     )
                 }
+                val angle = animateFloatAsState(if (showMore) 180f else 0f, tween(180), label = "Options")
                 Icon(
-                    if (showMore) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null, tint = scheme.onSurfaceVariant,
+                    Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer { rotationZ = angle.value },
                 )
             }
-            if (showMore) {
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = {
-                        phone = it
-                        contactMessage = ""
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.loc_add_whatsapp_number_optional)) },
-                    placeholder = { Text("+91 98765 43210") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true,
-                    isError = submitted && phoneProblem != null,
-                    supportingText = {
-                        Text(if (submitted && phoneProblem != null) phoneProblem else "Indian mobile numbers default to +91.")
-                    },
-                )
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.loc_add_repeat_monthly), fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        Text(
-                            stringResource(R.string.loc_add_create_a_new_tab_each_month),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
-                }
-                if (isNew) {
-                    Text(
-                        stringResource(R.string.loc_add_voice_recognition_may_send_audio_to_your_device_s_speec),
-                        style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+            AnimatedVisibility(
+                visible = showMore,
+                enter = expandVertically(tween(190), expandFrom = Alignment.Top),
+                exit = shrinkVertically(tween(150), shrinkTowards = Alignment.Top),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = {
+                            phone = it
+                            contactMessage = ""
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.loc_add_whatsapp_number_optional)) },
+                        placeholder = { Text("+91 98765 43210") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(12.dp),
+                        singleLine = true,
+                        isError = submitted && phoneProblem != null,
+                        supportingText = {
+                            Text(if (submitted && phoneProblem != null) phoneProblem else "Indian mobile numbers default to +91.")
+                        },
                     )
-                    VoiceCaptureButton(onText = ::fillFromSpeech, fallback = {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Rahul borrowed 500 rupees for lunch")
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.loc_add_repeat_monthly), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                            Text(
+                                stringResource(R.string.loc_add_create_a_new_tab_each_month),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                            )
                         }
-                        try {
-                            voiceLauncher.launch(intent)
-                        } catch (failure: ActivityNotFoundException) { reportFailure("Launch voice entry", failure);
-                            voiceMessage = "Speech recognition isn't available. Enter details manually."
-                        }
-                    })
+                        Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
+                    }
+                    if (isNew) {
+                        Text(
+                            stringResource(R.string.loc_add_voice_recognition_may_send_audio_to_your_device_s_speec),
+                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                        )
+                        VoiceCaptureButton(onText = ::fillFromSpeech, fallback = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: Rahul borrowed 500 rupees for lunch")
+                            }
+                            try {
+                                voiceLauncher.launch(intent)
+                            } catch (failure: ActivityNotFoundException) { reportFailure("Launch voice entry", failure);
+                                voiceMessage = "Speech recognition isn't available. Enter details manually."
+                            }
+                        })
+                    }
                 }
             }
             if (voiceMessage.isNotBlank()) {
@@ -521,7 +540,9 @@ internal fun AddScreen(
                 val total = money(amountValue.setScale(2).toPlainString())
                 Text(
                     if (owedByMe) "You owe $person $total" else "$person owes you $total",
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.revealOnChange(owedByMe, 4.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -534,7 +555,9 @@ internal fun AddScreen(
                 )
             }
             if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
+            val presses = remember { MutableInteractionSource() }
             Button(
+                interactionSource = presses,
                 enabled = !saving,
                 onClick = {
                     if (saving) return@Button
@@ -564,7 +587,7 @@ internal fun AddScreen(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                modifier = Modifier.pressFeedback(presses).fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Text(
@@ -588,16 +611,18 @@ private fun DirectionSelector(owedByMe: Boolean, onSelect: (Boolean) -> Unit) {
     ) {
         listOf(false to stringResource(R.string.add_they_owe), true to stringResource(R.string.add_i_owe)).forEach { (direction, label) ->
             val selected = owedByMe == direction
+            val fill by animateColorAsState(if (selected) scheme.primary else Color.Transparent, tween(160), label = "Direction")
+            val ink by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurfaceVariant, tween(160), label = "Label")
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) scheme.primary else Color.Transparent)
+                    .background(fill)
                     .selectable(selected = selected, role = Role.RadioButton) { onSelect(direction) }
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                    color = ink,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     fontSize = 14.sp,
                 )

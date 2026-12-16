@@ -198,4 +198,40 @@ run("adb", "shell", "input", "swipe", "200", "250", "200", "600", "400")
 time.sleep(1)
 with open("visual-preview/frame-timing.txt", "wb") as file:
     file.write(run("adb", "shell", "dumpsys", "gfxinfo", package))
+
+# Run the same optional-field interaction at normal speed and with animations disabled.
+def visible_label(label):
+    run("adb", "shell", "uiautomator", "dump", "/sdcard/window.xml")
+    root = ET.fromstring(run("adb", "exec-out", "cat", "/sdcard/window.xml"))
+    return any(label in node.attrib.get("text", "") or label in node.attrib.get("content-desc", "")
+               for node in root.iter("node"))
+
+def scroll_to_options():
+    run("adb", "shell", "input", "swipe", "12", "465", "12", "125", "380")
+    time.sleep(1)
+
+original_scale = run("adb", "shell", "settings", "get", "global", "animator_duration_scale").decode().strip()
+try:
+    for scale, label in [("1", "normal"), ("0", "disabled")]:
+        run("adb", "shell", "settings", "put", "global", "animator_duration_scale", scale)
+        time.sleep(1)
+        select("Add a due")
+        scroll_to_options()
+        select("More options")
+        if not visible_label("Repeat monthly"):
+            scroll_to_options()
+        assert visible_label("Repeat monthly"), f"Options failed to expand with motion {label}"
+        with open(f"visual-preview/options-{label}.png", "wb") as file:
+            file.write(run("adb", "exec-out", "screencap", "-p"))
+        if not visible_label("More options"):
+            run("adb", "shell", "input", "swipe", "12", "160", "12", "350", "380")
+            time.sleep(1)
+        select("More options")
+        assert not visible_label("Repeat monthly"), f"Options failed to collapse with motion {label}"
+        select("Go back")
+finally:
+    if original_scale == "null":
+        run("adb", "shell", "settings", "delete", "global", "animator_duration_scale")
+    else:
+        run("adb", "shell", "settings", "put", "global", "animator_duration_scale", original_scale)
 PY

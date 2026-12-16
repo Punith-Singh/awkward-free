@@ -1,5 +1,9 @@
 package com.punith.awkwardfree.navigation
 
+import com.punith.awkwardfree.ui.components.revealOnChange
+import com.punith.awkwardfree.ui.components.pressFeedback
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.res.stringResource
 import com.punith.awkwardfree.R
 
@@ -276,7 +280,7 @@ import com.punith.awkwardfree.util.reportFailure
             end = padding.calculateEndPadding(layoutDirection),
             bottom = if (showBottomBar) 0.dp else padding.calculateBottomPadding(),
         )
-        Box(Modifier.fillMaxSize().padding(screenPadding)) {
+        Box(Modifier.fillMaxSize().padding(screenPadding).revealOnChange(visibleScreen)) {
             when (visibleScreen) {
                 AppRoute.HOME -> DuesDashboard(
                     dues = dues,
@@ -426,12 +430,21 @@ internal fun BottomBar(
                     else -> Icons.Outlined.Add
                 }
                 if (route == AppRoute.ADD) {
+                    val presses = remember { MutableInteractionSource() }
                     Box(
-                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button, onClick = {
+                        Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .pressFeedback(presses)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(
+                                interactionSource = presses,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                            ) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onAdd()
-                            })
+                            }
                             .semantics { contentDescription = addDueLabel },
                         contentAlignment = Alignment.Center,
                     ) {

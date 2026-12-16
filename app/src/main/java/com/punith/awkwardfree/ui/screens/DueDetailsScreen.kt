@@ -1,5 +1,7 @@
 package com.punith.awkwardfree.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,13 +33,26 @@ import com.punith.awkwardfree.ui.components.*
 import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.*
 
-@Composable internal fun DetailScreen(d: Due, back: () -> Unit, edit: () -> Unit, nudge: () -> Unit, toggle: () -> Unit, delete: () -> Unit, recordPayment: (BigDecimal) -> Unit, duplicate: () -> Unit, remindersEnabled: Boolean, snooze: () -> Unit) {
+@Composable
+internal fun DetailScreen(
+    d: Due,
+    back: () -> Unit,
+    edit: () -> Unit,
+    nudge: () -> Unit,
+    toggle: () -> Unit,
+    delete: () -> Unit,
+    recordPayment: (BigDecimal) -> Unit,
+    duplicate: () -> Unit,
+    remindersEnabled: Boolean,
+    snooze: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val total = d.amount.toBigDecimalOrNull() ?: BigDecimal.ZERO
     val paid = (d.paidAmount.toBigDecimalOrNull() ?: BigDecimal.ZERO).coerceAtLeast(BigDecimal.ZERO)
     val progress = if (d.settled) 1f else if (total.signum() > 0) {
         paid.divide(total, 4, java.math.RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
     } else 0f
+    val paidFraction = animateFloatAsState(progress, tween(320), label = "Payment progress")
     var showCelebration by remember(d.id) { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showPayment by remember { mutableStateOf(false) }
@@ -58,12 +73,13 @@ import com.punith.awkwardfree.util.*
             Text(if (d.settled) "SETTLED TAB" else "REMAINING BALANCE", color = Color(0xFFE4DFFF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 money(if (d.settled) d.amount else d.remaining().toPlainString()),
+                modifier = Modifier.revealOnChange(progress, 4.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
             )
             Text(if (d.owedByMe) "You owe" else "Owed to you", color = Color(0xFFE4DFFF), fontSize = 13.sp)
             LinearProgressIndicator(
-                progress = { progress },
+                progress = { paidFraction.value },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                 color = Lime,
                 trackColor = Color.White.copy(alpha = .16f),

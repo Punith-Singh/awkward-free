@@ -143,7 +143,9 @@ private fun overdue(due: Due, today: LocalDate): Boolean =
                 }
             }
         } else {
-            items(visible, key = { it.id }) { due -> DueCard(due, { details(due) }, { nudge(due) }) }
+            items(visible, key = { it.id }) { due ->
+                DueCard(due, { details(due) }, { nudge(due) }, Modifier.animateItem())
+            }
         }
     }
     offsetReference?.let { reference ->

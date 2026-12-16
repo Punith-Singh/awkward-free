@@ -159,7 +159,7 @@ import java.util.Locale
                 }
             }
             Column(
-                Modifier.fillMaxWidth().softCard(RoundedCornerShape(18.dp)).padding(12.dp),
+                Modifier.animateItem().fillMaxWidth().softCard(RoundedCornerShape(18.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
@@ -231,7 +231,13 @@ import java.util.Locale
             val settled = group.count { it.settled }
             val shape = RoundedCornerShape(16.dp)
             Column(
-                Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(role = Role.Button) { openSplit(group.first().splitGroupId) }.padding(14.dp),
+                Modifier
+                    .animateItem()
+                    .fillMaxWidth()
+                    .softCard(shape)
+                    .clip(shape)
+                    .clickable(role = Role.Button) { openSplit(group.first().splitGroupId) }
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
