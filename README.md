@@ -20,9 +20,19 @@ The app does not send messages automatically, confirm WhatsApp delivery, process
 
 ## Build
 
-Open in Android Studio with Android SDK 35 and JDK 17, then sync and run the `app` configuration on Android 8.0 or newer. The repository includes the Gradle wrapper and uses Gradle 8.9, matching GitHub Actions. From a terminal, use `./gradlew :app:testDebugUnitTest :app:assembleDebug` on macOS/Linux or `gradlew.bat :app:testDebugUnitTest :app:assembleDebug` on Windows.
+Open in Android Studio with Android SDK 36 and JDK 17, then sync and run the `app` configuration on Android 8.0 or newer. The repository includes the Gradle wrapper and uses Gradle 8.11.1, matching GitHub Actions. From a terminal, use `./gradlew :app:testDebugUnitTest :app:assembleDebug` on macOS/Linux or `gradlew.bat :app:testDebugUnitTest :app:assembleDebug` on Windows.
 
 Plus Jakarta Sans, the typeface used in the Figma design, is bundled under the SIL Open Font License; see `licenses/PlusJakartaSans-OFL.txt`.
+
+## Closed testing
+
+The release build uses R8 and resource shrinking. Run `gradlew.bat :app:bundleRelease :app:lintRelease :app:testReleaseUnitTest` with JDK 17 on Windows. On Linux use `bash ./gradlew` with the same tasks.
+
+Without signing variables the release bundle is unsigned. To sign locally, set AF_UPLOAD_STORE to the absolute keystore path and AF_UPLOAD_PASSWORD to the store password through a private environment. AF_UPLOAD_ALIAS defaults to upload. Set AF_KEY_PASSWORD only for a separate key password. Keep these values out of source control and build logs.
+
+Check the certificate and version code against Play Console before uploading. Run `jarsigner -verify -verbose -certs app/build/outputs/bundle/release/app-release.aab` and keep the matching mapping file from `app/build/outputs/mapping/release`. The automated Android 16 installation uses a temporary emulator key that must never be used for Play uploads.
+
+See the [privacy policy](PRIVACY.md). Confirm the live privacy URL, the developer contact address, Data safety and financial declarations, and complete a phone test of notification delivery, WhatsApp, UPI handoff and restore before expanding distribution.
 
 ## Code structure
 
@@ -33,10 +43,10 @@ The Kotlin source is organized under `app/src/main/java/com/punith/awkwardfree/`
 - `ui/theme/` — colours and typography.
 - `navigation/` — screen routing, app state and bottom navigation.
 - `model/` — the `Due` data class.
-- `data/` — local SharedPreferences storage.
+- `data/` — Room storage, preferences and local backup handling.
 - `util/` — formatting, reminder messages and UPI links.
 
-`MainActivity.kt` sets up the app theme and launches the Compose UI. This remains a lightweight Compose state-based architecture; it does not use ViewModels or Room yet.
+`MainActivity.kt` sets up the app theme and launches the Compose UI. A ViewModel manages the ledger and screen state.
 
 ## Reminders and backups
 
