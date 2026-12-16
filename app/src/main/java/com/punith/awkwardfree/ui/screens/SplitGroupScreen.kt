@@ -18,6 +18,8 @@ import com.punith.awkwardfree.ui.components.Heading
         item { BackHeader("Split expense", back) }
         item { Heading("SPLIT EXPENSE", dues.firstOrNull()?.reason ?: "Split tabs", "All tracked tabs in this split, including settled tabs.") }
         if (dues.isEmpty()) item { EmptyCard("No tabs in this split", "These tabs may have been deleted.") }
-        items(dues, key = { it.id }) { due -> DueCard(due, { details(due) }, { nudge(due) }) }
+        items(dues, key = { it.id }) { due ->
+            DueCard(due, { details(due) }, { nudge(due) }, Modifier.animateItem())
+        }
     }
 }
