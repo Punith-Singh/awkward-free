@@ -117,10 +117,10 @@ internal fun DuesDashboard(
         item(key = "balance-summary") {
             AnimatedBalanceCard(displayed, barFill, target, summary)
         }
-        if (overdue > 0) item {
+        if (overdue > 0 && filter != "Overdue") item {
             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.dues_overdue_total, overdue, money(overdueTotal.toPlainString())), color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f), fontSize = 12.sp)
-                TextButton(onClick = { filter = "Overdue" }) { Text(stringResource(R.string.loc_dues_review)) }
+                TextButton(onClick = { query = ""; filter = "Overdue" }) { Text(stringResource(R.string.loc_dues_review)) }
             }
         }
         if (dues.isNotEmpty() || query.isNotBlank()) item {
@@ -216,9 +216,18 @@ internal fun DuesDashboard(
                     filter == "Settled" -> "No settled tabs yet"
                     else -> "You’re all caught up"
                 }
-                val emptyText = if (dues.isEmpty()) "Add a payment to get started." else "Try another filter or search."
+                val emptyText = when {
+                    dues.isEmpty() -> "Track money you lend or borrow."
+                    query.isNotBlank() -> "Try a name, reason, amount or phone number."
+                    filter == "Overdue" -> "No open tabs are past their due date."
+                    filter == "Settled" -> "Paid tabs will appear here."
+                    else -> "All your tabs are settled."
+                }
                 Text(emptyTitle, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                if (query.isNotBlank()) TextButton(onClick = { query = "" }) {
+                    Text(stringResource(R.string.loc_dues_clear_search))
+                }
                 if (dues.isEmpty()) TextButton(onClick = add) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.loc_dues_add_your_first_tab))
@@ -250,8 +259,16 @@ internal data class DashboardProjection(
             }
         val search = query.trim()
         if (search.isEmpty()) return candidates
+        val amount = search.removePrefix("₹").trim().replace(",", "").takeIf {
+            it.length <= 18 && it.all { c -> c.isDigit() || c == '.' }
+        }?.toBigDecimalOrNull()
+        val digits = if (search.all { it.isDigit() || it in "+ ()-" }) search.filter(Char::isDigit) else ""
         return candidates.filter { due ->
-            due.name.contains(search, ignoreCase = true) || due.reason.contains(search, ignoreCase = true)
+            due.name.contains(search, ignoreCase = true) ||
+                due.reason.contains(search, ignoreCase = true) ||
+                (digits.length >= 4 && due.phone.filter(Char::isDigit).contains(digits)) ||
+                (amount != null && (due.amount.toBigDecimalOrNull()?.compareTo(amount) == 0 ||
+                    due.remaining().compareTo(amount) == 0))
         }
     }
 }
