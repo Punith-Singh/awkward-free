@@ -209,7 +209,12 @@ internal fun AddScreen(
             }
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
             if (isNew) {
-                FilledTonalButton(onClick = { requestExit(toSplit = true) }, enabled = !saving, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.widthIn(max = 174.dp).heightIn(min = 48.dp)) {
+                FilledTonalButton(
+                    onClick = { requestExit(toSplit = true) },
+                    enabled = !saving,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.widthIn(max = 174.dp).heightIn(min = 48.dp),
+                ) {
                     Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.loc_add_split_expense), fontWeight = FontWeight.Medium)
@@ -221,7 +226,10 @@ internal fun AddScreen(
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scroll)
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -248,25 +256,39 @@ internal fun AddScreen(
                     singleLine = true,
                     isError = submitted && amountProblem != null,
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                        errorContainerColor = Color.Transparent, cursorColor = Color.White,
-                        focusedTextColor = Color.White, unfocusedTextColor = Color.White, errorTextColor = Color.White,
-                        focusedLabelColor = Color.White, unfocusedLabelColor = Color.White, errorLabelColor = Color.White,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        errorContainerColor = Color.Transparent,
+                        cursorColor = Color.White,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        errorTextColor = Color.White,
+                        focusedLabelColor = Color.White,
+                        unfocusedLabelColor = Color.White,
+                        errorLabelColor = Color.White,
                         focusedPlaceholderColor = Color.White.copy(alpha = .7f),
-                        unfocusedPlaceholderColor = Color.White.copy(alpha = .7f), errorPlaceholderColor = Color.White.copy(alpha = .7f),
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        unfocusedPlaceholderColor = Color.White.copy(alpha = .7f),
+                        errorPlaceholderColor = Color.White.copy(alpha = .7f),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
                         errorIndicatorColor = Color.Transparent,
                     ),
                     trailingIcon = {
-                        if (amountProblem == null) Icon(Icons.Outlined.CheckCircle,
-                            stringResource(R.string.loc_add_valid_amount), tint = Color.White)
+                        if (amountProblem == null) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                stringResource(R.string.loc_add_valid_amount),
+                                tint = Color.White,
+                            )
+                        }
                     },
                 )
             }
             if (submitted && amountProblem != null) Text(amountProblem, color = scheme.error, style = MaterialTheme.typography.bodySmall)
 
             val fieldColors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = scheme.surface, unfocusedContainerColor = scheme.surface,
+                focusedContainerColor = scheme.surface,
+                        unfocusedContainerColor = scheme.surface,
                 unfocusedBorderColor = scheme.outline,
             )
             OutlinedTextField(
@@ -302,7 +324,10 @@ internal fun AddScreen(
                 val suggestions = remember(existingDues, name, phone) { savedContactSuggestions(existingDues, name, phone) }
                 if (suggestions.isNotEmpty()) {
                     Column(
-                        Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp))
+                            .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
@@ -355,7 +380,12 @@ internal fun AddScreen(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.loc_add_due_date), modifier = Modifier.semantics { heading() }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    stringResource(R.string.loc_add_due_date),
+                    modifier = Modifier.semantics { heading() },
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0L to "Today", 1L to "Tomorrow", 7L to "In a week").forEach { (days, label) ->
                         val choice = today.plusDays(days)
@@ -428,7 +458,10 @@ internal fun AddScreen(
             if (showMore) {
                 OutlinedTextField(
                     value = phone,
-                    onValueChange = { phone = it; contactMessage = "" },
+                    onValueChange = {
+                        phone = it
+                        contactMessage = ""
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.loc_add_whatsapp_number_optional)) },
                     placeholder = { Text("+91 98765 43210") },
@@ -447,7 +480,11 @@ internal fun AddScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.loc_add_repeat_monthly), fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        Text(stringResource(R.string.loc_add_create_a_new_tab_each_month), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.loc_add_create_a_new_tab_each_month),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
                     }
                     Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
                 }
@@ -490,7 +527,11 @@ internal fun AddScreen(
                 )
             }
             if (submitted && !valid) {
-                Text(stringResource(R.string.loc_add_check_the_highlighted_fields_before_saving), color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.loc_add_check_the_highlighted_fields_before_saving),
+                    color = scheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
@@ -526,7 +567,11 @@ internal fun AddScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text(if (saving) stringResource(R.string.add_saving) else if (isNew || duplicating) stringResource(R.string.add_create) else stringResource(R.string.add_save), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    if (saving) stringResource(R.string.add_saving) else if (isNew || duplicating) stringResource(R.string.add_create) else stringResource(R.string.add_save),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
             }
         }
     }
