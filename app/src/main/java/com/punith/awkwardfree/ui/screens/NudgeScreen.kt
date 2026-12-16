@@ -1,5 +1,6 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.ui.components.revealOnChange
 import androidx.compose.ui.res.stringResource
 import com.punith.awkwardfree.R
 
@@ -42,11 +43,25 @@ import com.punith.awkwardfree.reminders.suggestedFollowUpTone
         Heading("Let’s keep it easy", "A little nudge.", "Choose your vibe and make it yours.")
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(19.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(d.name); Spacer(Modifier.width(12.dp)); Column { Text("${d.name} owes you", color = Muted, fontSize = 12.sp); Text("${money(d.remaining().toPlainString())}  ·  ${d.reason}", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp) } }
         Text(stringResource(R.string.loc_nudge_pick_a_tone), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Friendly", "Playful", "Super casual", "Close friend", "Follow-up", "Polite follow-up", "Direct").forEach { option -> Pill(option, if (tone == option) Violet else Color.White, if (tone == option) Color.White else Ink) { if (text != message(d, upi, tone)) confirmTone = option else chooseTone(option) } } }
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val colors = MaterialTheme.colorScheme
+            listOf("Friendly", "Playful", "Super casual", "Close friend", "Follow-up", "Polite follow-up", "Direct").forEach { option ->
+                Pill(
+                    option,
+                    if (tone == option) colors.primary else colors.surface,
+                    if (tone == option) colors.onPrimary else colors.onSurface,
+                ) {
+                    if (text != message(d, upi, tone)) confirmTone = option else chooseTone(option)
+                }
+            }
+        }
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.loc_nudge_message_preview_tap_to_edit), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             HorizontalDivider(color = Line)
-            BasicTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp), textStyle = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = Ink))
+            BasicTextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().revealOnChange(tone, 4.dp).heightIn(min = 90.dp), textStyle = TextStyle(fontFamily = Jakarta, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = Ink))
             if (upi.isNotBlank()) Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp)).padding(12.dp)) { Text(stringResource(R.string.loc_nudge_payment_link_included), color = Violet, fontSize = 12.sp, fontWeight = FontWeight.Bold); Text(upi, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) } else TextButton(onClick = settings) { Text(stringResource(R.string.loc_nudge_add_upi_id_for_a_payment_link)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
