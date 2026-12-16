@@ -1,5 +1,12 @@
 package com.punith.awkwardfree.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.res.stringResource
 import com.punith.awkwardfree.R
 
@@ -43,6 +50,39 @@ import com.punith.awkwardfree.ui.theme.*
 import com.punith.awkwardfree.util.*
 import java.time.LocalDate
 
+// Animate the current content in place. Never keep an outgoing form or its BackHandler alive.
+@Composable
+internal fun Modifier.revealOnChange(
+    value: Any?,
+    distance: Dp = 8.dp,
+): Modifier {
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    if (scale?.scaleFactor == 0f) return this
+    val fraction = remember(value) { Animatable(0f) }
+    LaunchedEffect(fraction) {
+        fraction.animateTo(1f, tween(190))
+    }
+    return graphicsLayer {
+        val remaining = 1f - fraction.value
+        alpha = 1f - remaining * .55f
+        translationY = remaining * distance.toPx()
+    }
+}
+
+@Composable
+internal fun Modifier.pressFeedback(source: MutableInteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val factor = animateFloatAsState(
+        targetValue = if (pressed) .965f else 1f,
+        animationSpec = tween(if (pressed) 70 else 140),
+        label = "Button press",
+    )
+    return graphicsLayer {
+        scaleX = factor.value
+        scaleY = factor.value
+    }
+}
+
 @Composable internal fun Heading(eyebrow: String, title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(eyebrow.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet, letterSpacing = .6.sp); Text(title, modifier = Modifier.semantics { heading() }, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface); Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
@@ -69,13 +109,25 @@ import java.time.LocalDate
     }
 }
 @Composable internal fun Pill(text: String, bg: Color, fg: Color, onClick: (() -> Unit)? = null) {
-    val modifier = Modifier.background(bg, RoundedCornerShape(50)).then(if (onClick != null) Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 7.dp)
-    Text(text, modifier, color = fg, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+    val background by animateColorAsState(bg, tween(160), label = "Pill background")
+    val foreground by animateColorAsState(fg, tween(160), label = "Pill text")
+    val modifier = Modifier.background(background, RoundedCornerShape(50))
+    val target = if (onClick == null) modifier else modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+    Text(
+        text,
+        target.padding(horizontal = 12.dp, vertical = 7.dp),
+        color = foreground,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp,
+        maxLines = 1,
+    )
 }
 @Composable internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interactions = remember { MutableInteractionSource() }
     Button(
+        interactionSource = interactions,
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        modifier = modifier.pressFeedback(interactions).fillMaxWidth().heightIn(min = 52.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
         shape = RoundedCornerShape(16.dp),
         elevation = null
@@ -98,7 +150,12 @@ private val AvatarTints = listOf(
     }
 }
 @Composable
-internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
+internal fun DueCard(
+    d: Due,
+    onClick: () -> Unit,
+    onNudge: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val today = LocalDate.now()
     val dueDate = runCatching { LocalDate.parse(d.date) }.getOrNull()
@@ -121,7 +178,11 @@ internal fun DueCard(d: Due, onClick: () -> Unit, onNudge: () -> Unit) {
     val reminderLabel = stringResource(R.string.common_remind_person, d.name)
     val shape = RoundedCornerShape(16.dp)
     Column(
-        Modifier.fillMaxWidth().softCard(shape).clip(shape).clickable(role = Role.Button, onClickLabel = detailsLabel, onClick = onClick)
+        modifier
+            .fillMaxWidth()
+            .softCard(shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClickLabel = detailsLabel, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
