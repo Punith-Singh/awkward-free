@@ -6,3 +6,12 @@ local.properties
 
 # Firebase Android project configuration (keep local)
 app/google-services.json
+
+# Local Play upload credentials
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+signing.properties
+*.aab
