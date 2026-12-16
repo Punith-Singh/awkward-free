@@ -67,16 +67,29 @@ import java.util.Locale
             }.values
             .sortedBy { it.first().name.lowercase(Locale.ROOT) }
     }
-    val visibleGroups = remember(groups, query) {
-        val search = query.trim()
-        groups.filter { group -> search.isBlank() || group.first().name.contains(search, ignoreCase = true) }
+    val search = query.trim()
+    val phoneQuery = remember(search) {
+        if (search.all { it.isDigit() || it in "+ ()-" }) search.filter(Char::isDigit) else ""
     }
-    val splits = remember(dues) {
+    fun matchesPerson(due: Due): Boolean =
+        due.name.contains(search, ignoreCase = true) ||
+            (phoneQuery.isNotEmpty() && due.phone.filter(Char::isDigit).contains(phoneQuery))
+
+    val visibleGroups = remember(groups, search) {
+        groups.filter { group -> matchesPerson(group.first()) }
+    }
+    val activeSplits = remember(dues) {
         dues
             .filter { it.splitGroupId.isNotBlank() }
             .groupBy { it.splitGroupId }
             .values
             .filter { group -> group.any { !it.settled } }
+    }
+
+    val splits = remember(activeSplits, search) {
+        activeSplits.filter { group ->
+            group.any { matchesPerson(it) || it.reason.contains(search, ignoreCase = true) }
+        }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp + barClearance), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -96,7 +109,7 @@ import java.util.Locale
                 trailingIcon = if (query.isNotBlank()) {
                     { IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, stringResource(R.string.loc_friends_clear_search)) } }
                 } else null,
-                placeholder = { Text(stringResource(R.string.loc_friends_find_a_friend)) },
+                placeholder = { Text("Name, phone or split title") },
                 label = { Text(stringResource(R.string.loc_friends_search_friends)) },
                 shape = RoundedCornerShape(16.dp),
             )
@@ -105,7 +118,7 @@ import java.util.Locale
                 color = scheme.onSurfaceVariant, fontSize = 12.sp)
         }
         if (groups.isEmpty()) item { EmptyCard("Your people, all in one place", "Add a tab and your friends’ balances will appear here.") }
-        else if (visibleGroups.isEmpty()) item { EmptyCard("No matching friends", "Try another name.") }
+        else if (visibleGroups.isEmpty() && splits.isEmpty()) item { EmptyCard("No matches", "Try a name, phone number or split title.") }
         items(visibleGroups, key = { it.first().id }) { group ->
             val first = group.first()
             val incoming = remember(group) { group.filterNot { it.owedByMe } }
