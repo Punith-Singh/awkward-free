@@ -126,6 +126,26 @@ class DashboardBalancesTest {
     }
 
     @Test
+    fun searchMatchesOriginalAmountRemainingAmountAndFormattedPhoneWithinFilter() {
+        val tab = Due(
+            id = "open",
+            name = "Sam",
+            phone = "919845012345",
+            amount = "1240.50",
+            paidAmount = "240.50",
+            reason = "Rent",
+            date = "2026-12-17",
+        )
+        val closed = tab.copy(id = "closed", settled = true)
+        val dashboard = projectDashboard(listOf(tab, closed), LocalDate.of(2026, 12, 16))
+        assertEquals(listOf(tab), dashboard.visible("₹1,240.50", "Open"))
+        assertEquals(listOf(tab), dashboard.visible("1000", "Open"))
+        assertEquals(listOf(closed), dashboard.visible("+91 98450 12345", "Settled"))
+        assertTrue(dashboard.visible("12345", "Overdue").isEmpty())
+        assertTrue(dashboard.visible("240.50", "Open").isEmpty())
+    }
+
+    @Test
     fun malformedDatesSortLastAndDoNotCountAsOverdue() {
         val today = LocalDate.of(2026, 12, 9)
         val first = Due(

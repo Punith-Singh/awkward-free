@@ -1,12 +1,20 @@
 package com.punith.awkwardfree.ui.screens
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.punith.awkwardfree.R
 
 import com.punith.awkwardfree.util.reportFailure
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import com.punith.awkwardfree.ui.theme.Deep
+import com.punith.awkwardfree.ui.theme.HeroEnd
 import android.app.Activity
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -16,11 +24,6 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,6 +58,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AddScreen(
@@ -85,14 +89,22 @@ internal fun AddScreen(
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
 
+    var contactMessage by rememberSaveable { mutableStateOf("") }
+    fun changePerson(value: String) {
+        if (name.trim() != value.trim() && contactMessage.isNotBlank()) {
+            phone = ""
+            contactMessage = ""
+        }
+        name = value
+    }
+
     fun fillFromSpeech(transcript: String) {
         val details = parseVoiceDue(transcript)
-        details.name?.let { name = it }
+        details.name?.let { changePerson(it) }
         details.amount?.let { amount = it }
         details.reason?.let { reason = it }
         voiceMessage = "Heard: $transcript\nReview all fields and choose a due date before saving."
     }
-    var contactMessage by rememberSaveable { mutableStateOf("") }
     val contactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -110,7 +122,7 @@ internal fun AddScreen(
                         if (selectedName.isNotEmpty()) name = selectedName
                         if (digits.matches(Regex("[1-9][0-9]{7,14}"))) {
                             phone = digits
-                            contactMessage = "Contact added. Check the country code before saving."
+                            contactMessage = "+$digits"
                         } else {
                             phone = ""
                             contactMessage = "Couldn't use this number. Enter a WhatsApp number with its country code."
@@ -135,7 +147,9 @@ internal fun AddScreen(
         }
     }
 
-    val amountValue = amount.toBigDecimalOrNull()
+    val amountValue = amount.trim().takeIf { raw ->
+        raw.length <= 32 && raw.none { it == 'e' || it == 'E' }
+    }?.toBigDecimalOrNull()
     val amountProblem = validateTabAmount(amountValue, existing)
     val nameProblem = when {
         name.isBlank() -> stringResource(R.string.add_name_required)
@@ -185,7 +199,7 @@ internal fun AddScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize().background(scheme.surface).imePadding()) {
+    Column(Modifier.fillMaxSize().background(scheme.background).imePadding()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -193,63 +207,93 @@ internal fun AddScreen(
             IconButton(onClick = { requestExit() }, enabled = !saving, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.loc_add_go_back))
             }
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).semantics { heading() })
             if (isNew) {
-                TextButton(onClick = { requestExit(toSplit = true) }, enabled = !saving, modifier = Modifier.heightIn(min = 48.dp)) {
+                FilledTonalButton(
+                    onClick = { requestExit(toSplit = true) },
+                    enabled = !saving,
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.widthIn(max = 174.dp).heightIn(min = 48.dp),
+                ) {
                     Icon(Icons.Outlined.Group, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.loc_add_split_expense), fontWeight = FontWeight.Medium)
                 }
             }
         }
-        HorizontalDivider(color = scheme.outline.copy(alpha = .35f))
-
+        val today = LocalDate.now()
+        val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.loc_add_payment_type), fontWeight = FontWeight.Medium, fontSize = 13.sp, color = scheme.onSurfaceVariant)
-                DirectionSelector(owedByMe) { owedByMe = it }
+            DirectionSelector(owedByMe) { owedByMe = it }
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Deep, HeroEnd)), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
                 Text(
-                    if (owedByMe) stringResource(R.string.add_pay_hint) else stringResource(R.string.add_collect_hint),
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+                    stringResource(if (owedByMe) R.string.add_pay_hint else R.string.add_collect_hint),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                    color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelLarge,
+                )
+                val amountLabel = stringResource(R.string.loc_add_amount)
+                TextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = amountLabel },
+                    prefix = { Text("₹ ", fontSize = 26.sp, color = Color.White) },
+                    placeholder = { Text("0.00", fontSize = 34.sp, fontWeight = FontWeight.Bold) },
+                    textStyle = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    singleLine = true,
+                    isError = submitted && amountProblem != null,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        errorContainerColor = Color.Transparent,
+                        cursorColor = Color.White,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        errorTextColor = Color.White,
+                        focusedLabelColor = Color.White,
+                        unfocusedLabelColor = Color.White,
+                        errorLabelColor = Color.White,
+                        focusedPlaceholderColor = Color.White.copy(alpha = .7f),
+                        unfocusedPlaceholderColor = Color.White.copy(alpha = .7f),
+                        errorPlaceholderColor = Color.White.copy(alpha = .7f),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        errorIndicatorColor = Color.Transparent,
+                    ),
+                    trailingIcon = {
+                        if (amountProblem == null) {
+                            Icon(
+                                Icons.Outlined.CheckCircle,
+                                stringResource(R.string.loc_add_valid_amount),
+                                tint = Color.White,
+                            )
+                        }
+                    },
                 )
             }
+            if (submitted && amountProblem != null) Text(amountProblem, color = scheme.error, style = MaterialTheme.typography.bodySmall)
 
-            OutlinedTextField(
-                value = amount,
-                onValueChange = { amount = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.loc_add_amount)) },
-                trailingIcon = {
-                    AnimatedVisibility(
-                        visible = amountProblem == null,
-                        enter = fadeIn(tween(150)) + scaleIn(tween(180), initialScale = .85f),
-                        exit = fadeOut(tween(100)),
-                    ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = stringResource(R.string.loc_add_valid_amount), tint = scheme.primary, modifier = Modifier.size(21.dp))
-                    }
-                },
-                placeholder = { Text("0.00") },
-                prefix = { Text("₹ ", fontSize = 24.sp, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant) },
-                textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true,
-                isError = submitted && amountProblem != null,
-                supportingText = if (submitted && amountProblem != null) {
-                    { Text(amountProblem) }
-                } else {
-                    null
-                },
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = scheme.surface,
+                        unfocusedContainerColor = scheme.surface,
+                unfocusedBorderColor = scheme.outline,
             )
-
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = ::changePerson,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(if (owedByMe) stringResource(R.string.add_pay_to) else stringResource(R.string.add_receive_from)) },
                 placeholder = { Text(stringResource(R.string.loc_add_friend_s_name)) },
@@ -265,6 +309,9 @@ internal fun AddScreen(
                     }
                 },
                 shape = RoundedCornerShape(12.dp),
+                colors = fieldColors,
+                leadingIcon = { Icon(Icons.Outlined.PersonOutline, null) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 singleLine = true,
                 isError = submitted && nameProblem != null,
                 supportingText = if (submitted && nameProblem != null) {
@@ -273,11 +320,14 @@ internal fun AddScreen(
                     null
                 },
             )
-            if (isNew) {
+            if (isNew && name.isNotBlank() && phone.isBlank()) {
                 val suggestions = remember(existingDues, name, phone) { savedContactSuggestions(existingDues, name, phone) }
                 if (suggestions.isNotEmpty()) {
                     Column(
-                        Modifier.fillMaxWidth().background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp)).padding(8.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .background(scheme.surfaceVariant.copy(alpha = .5f), RoundedCornerShape(14.dp))
+                            .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
@@ -291,7 +341,7 @@ internal fun AddScreen(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !saving) {
                                     name = saved.name
                                     phone = saved.phone
-                                    contactMessage = "Saved contact selected."
+                                    contactMessage = "+${saved.phone}"
                                 }.heightIn(min = 48.dp).padding(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -307,7 +357,7 @@ internal fun AddScreen(
                     }
                 }
             }
-            if (contactMessage.isNotBlank()) {
+            if (contactMessage.isNotBlank() && phone.isBlank()) {
                 Text(contactMessage, color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
 
@@ -318,6 +368,8 @@ internal fun AddScreen(
                 label = { Text(stringResource(R.string.loc_add_what_for)) },
                 placeholder = { Text(stringResource(R.string.loc_add_e_g_dinner_rent_travel)) },
                 shape = RoundedCornerShape(12.dp),
+                colors = fieldColors,
+                leadingIcon = { Icon(Icons.Outlined.ReceiptLong, null) },
                 singleLine = true,
                 isError = submitted && reasonProblem != null,
                 supportingText = if (submitted && reasonProblem != null) {
@@ -328,9 +380,28 @@ internal fun AddScreen(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.loc_add_due_date), modifier = Modifier.semantics { heading() }, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                val today = LocalDate.now()
-                val displayDate = selectedDate?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+                Text(
+                    stringResource(R.string.loc_add_due_date),
+                    modifier = Modifier.semantics { heading() },
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0L to "Today", 1L to "Tomorrow", 7L to "In a week").forEach { (days, label) ->
+                        val choice = today.plusDays(days)
+                        FilterChip(
+                            selected = choice == selectedDate,
+                            onClick = { focusManager.clearFocus(); date = choice.toString() },
+                            label = { Text(label) },
+                            shape = RoundedCornerShape(50),
+                            border = null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = scheme.surface, selectedContainerColor = scheme.primaryContainer,
+                                selectedLabelColor = scheme.onPrimaryContainer,
+                            ),
+                        )
+                    }
+                }
                 OutlinedButton(
                     onClick = {
                         focusManager.clearFocus()
@@ -349,12 +420,7 @@ internal fun AddScreen(
                     Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        when (selectedDate) {
-                            today -> "Today · $displayDate"
-                            today.plusDays(1) -> "Tomorrow · $displayDate"
-                            null -> "Choose a date"
-                            else -> displayDate.orEmpty()
-                        },
+                        displayDate ?: "Choose a date",
                         modifier = Modifier.weight(1f),
                         fontWeight = FontWeight.Medium,
                     )
@@ -375,7 +441,7 @@ internal fun AddScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(stringResource(R.string.loc_add_more_options), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                     val summary = buildList {
-                        if (phone.isNotBlank()) add("WhatsApp number added")
+                        if (phone.isNotBlank()) add(normalizePhone(phone)?.let { "+$it" } ?: phone)
                         if (repeatMonthly) add("Repeats monthly")
                     }
                     Text(
@@ -392,7 +458,10 @@ internal fun AddScreen(
             if (showMore) {
                 OutlinedTextField(
                     value = phone,
-                    onValueChange = { phone = it },
+                    onValueChange = {
+                        phone = it
+                        contactMessage = ""
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.loc_add_whatsapp_number_optional)) },
                     placeholder = { Text("+91 98765 43210") },
@@ -411,7 +480,11 @@ internal fun AddScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.loc_add_repeat_monthly), fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                        Text(stringResource(R.string.loc_add_create_a_new_tab_each_month), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        Text(
+                            stringResource(R.string.loc_add_create_a_new_tab_each_month),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                        )
                     }
                     Switch(checked = repeatMonthly, onCheckedChange = { repeatMonthly = it })
                 }
@@ -443,8 +516,22 @@ internal fun AddScreen(
             Modifier.fillMaxWidth().background(scheme.surface).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (valid && amountValue != null) {
+                val person = name.trim().replace('\n', ' ')
+                val total = money(amountValue.setScale(2).toPlainString())
+                Text(
+                    if (owedByMe) "You owe $person $total" else "$person owes you $total",
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             if (submitted && !valid) {
-                Text(stringResource(R.string.loc_add_check_the_highlighted_fields_before_saving), color = scheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.loc_add_check_the_highlighted_fields_before_saving),
+                    color = scheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             if (saveError != null) Text(saveError, color = scheme.error, style = MaterialTheme.typography.bodySmall)
             Button(
@@ -452,7 +539,14 @@ internal fun AddScreen(
                 onClick = {
                     if (saving) return@Button
                     submitted = true
-                    if (phoneProblem != null) showMore = true
+                    if (!valid) {
+                        focusManager.clearFocus()
+                        if (phoneProblem != null) showMore = true
+                        scope.launch {
+                            withFrameNanos { }
+                            scroll.animateScrollTo(if (amountProblem != null || nameProblem != null) 0 else scroll.maxValue)
+                        }
+                    }
                     if (valid && amountValue != null && selectedDate != null) {
                         focusManager.clearFocus()
                         val source = existing ?: Due(id = draftId, name = "", amount = "", reason = "", date = date)
@@ -473,7 +567,11 @@ internal fun AddScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
-                Text(if (saving) stringResource(R.string.add_saving) else if (isNew || duplicating) stringResource(R.string.add_create) else stringResource(R.string.add_save), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    if (saving) stringResource(R.string.add_saving) else if (isNew || duplicating) stringResource(R.string.add_create) else stringResource(R.string.add_save),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                )
             }
         }
     }
@@ -492,14 +590,14 @@ private fun DirectionSelector(owedByMe: Boolean, onSelect: (Boolean) -> Unit) {
             val selected = owedByMe == direction
             Box(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) scheme.surface else scheme.surfaceVariant.copy(alpha = 0f))
+                    .background(if (selected) scheme.primary else Color.Transparent)
                     .selectable(selected = selected, role = Role.RadioButton) { onSelect(direction) }
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                    color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     fontSize = 14.sp,
                 )
