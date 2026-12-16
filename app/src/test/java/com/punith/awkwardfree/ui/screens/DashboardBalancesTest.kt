@@ -128,8 +128,13 @@ class DashboardBalancesTest {
     @Test
     fun searchMatchesOriginalAmountRemainingAmountAndFormattedPhoneWithinFilter() {
         val tab = Due(
-            id = "open", name = "Sam", phone = "919845012345",
-            amount = "1240.50", paidAmount = "240.50", reason = "Rent", date = "2026-12-17",
+            id = "open",
+            name = "Sam",
+            phone = "919845012345",
+            amount = "1240.50",
+            paidAmount = "240.50",
+            reason = "Rent",
+            date = "2026-12-17",
         )
         val closed = tab.copy(id = "closed", settled = true)
         val dashboard = projectDashboard(listOf(tab, closed), LocalDate.of(2026, 12, 16))
