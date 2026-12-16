@@ -1,5 +1,6 @@
 package com.punith.awkwardfree.ui.screens
 
+import com.punith.awkwardfree.ui.components.revealOnChange
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -208,8 +209,9 @@ internal fun SettingsScreen(
         if (backupStatus.isNotBlank()) {
             Text(
                 backupStatus,
-                color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                color = scheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.revealOnChange(backupStatus).padding(horizontal = 24.dp, vertical = 8.dp),
             )
         }
 
@@ -469,7 +471,13 @@ private fun SettingsRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = scheme.onSurface, fontWeight = FontWeight.Medium, fontSize = 15.sp)
             if (subtitle != null) {
-                Text(subtitle, color = scheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(
+                    subtitle,
+                    modifier = Modifier.revealOnChange(subtitle, 3.dp),
+                    color = scheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                )
             }
         }
         trailing()
