@@ -1,0 +1,34 @@
+name: North Pole dashboard relay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request_target:
+    types: [opened, reopened, closed, synchronize, edited, ready_for_review, converted_to_draft]
+  workflow_run:
+    workflows: ['Android build', 'Android emulator screenshots']
+    types: [completed]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: north-pole-relay
+  cancel-in-progress: false
+jobs:
+  notify:
+    # Never execute or check out PR code. Fork PRs use the scheduled fallback.
+    if: ${{ (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_run' || github.event.workflow_run.name != 'North Pole dashboard relay') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Request a fresh dashboard snapshot
+        env:
+          NORTH_POLE_DISPATCH_TOKEN: ${{ secrets.NORTH_POLE_DISPATCH_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const token=process.env.NORTH_POLE_DISPATCH_TOKEN;
+          if(!token){console.log('Dashboard dispatch secret not configured; scheduled fallback remains active.');process.exit(0)}
+          const url='https://api.github.com/repos/Punith-Singh/mywebsite/actions/workflows/north-pole-sync.yml/dispatches';
+          const response=await fetch(url,{method:'POST',headers:{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({ref:'main'}),signal:AbortSignal.timeout(20000)});
+          if(!response.ok){console.error('Dashboard dispatch failed: HTTP '+response.status);process.exitCode=1}
+          else console.log('Fresh dashboard snapshot requested.');
+          JS
